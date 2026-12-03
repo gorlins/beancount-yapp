@@ -76,8 +76,8 @@ from beancount_yapp.importers import TransactionsImporter
 importers = [
     TransactionsImporter(
         {
-            "<plaid account_id>": "Assets:Bank:Checking",
-            "<plaid account_id>": "Liabilities:Bank:Card",
+            "<checking account_id>": "Assets:Bank:Checking",
+            "<card account_id>": "Liabilities:Bank:Card",
         },
         categorize=CategoryMapper(),  # optional: add an Expenses:... posting
     ),
