@@ -2,7 +2,8 @@
 
 Yet Another Plaid Plugin for [beancount](https://github.com/beancount/beancount).
 
-- **`beancount_yapp.plaid`** – utilities to download account and transaction data from Plaid
+- **`beancount_yapp.client`** – `PlaidClient` to download account and transaction data from Plaid
+  (with `config` for credentials, `tokens` for access-token storage, and the `yapp` CLI)
 - **`beancount_yapp.fava`** – fava extensions to configure the plugin
 - **`beancount_yapp.importers`** – [beangulp](https://github.com/beancount/beangulp) importers
 
@@ -11,16 +12,45 @@ Yet Another Plaid Plugin for [beancount](https://github.com/beancount/beancount)
 This package is not published to PyPI; install it directly from GitHub with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv add "beancount-yapp[fava] @ git+https://github.com/gorlins/beancount-yapp"
+uv add "beancount-yapp[fava,dotenv] @ git+https://github.com/gorlins/beancount-yapp"
 ```
 
 Pin a release with `@v0.1.0` (or any tag/branch/commit) after the URL.
 
 Optional extras:
 
-| Extra  | Adds                          |
-|--------|-------------------------------|
-| `fava` | `fava` for the web extensions |
+| Extra    | Adds                                      |
+|----------|-------------------------------------------|
+| `fava`   | `fava` for the web extensions             |
+| `dotenv` | `python-dotenv` to load a `.env` file     |
+
+## Plaid usage
+
+Set `PLAID_CLIENT_ID`, `PLAID_SECRET` and optionally `PLAID_ENV` (`production`
+or `sandbox`) in the environment, or in a `.env` file (see `.env.example`;
+needs the `dotenv` extra). Access
+tokens are kept in the system keyring under a *profile* name per linked
+institution.
+
+```python
+import datetime
+from beancount_yapp.client import PlaidClient
+
+client = PlaidClient()
+accounts = client.get_accounts("my-bank")
+result = client.sync_transactions("my-bank", cursor=saved_cursor)  # added/modified/removed
+txns = client.get_transactions("my-bank", datetime.date(2026, 1, 1), datetime.date(2026, 1, 31))
+```
+
+The `yapp` command manages tokens and Items:
+
+```bash
+yapp set-token my-bank       # store an existing access token (prompted)
+yapp link-token --product investments
+yapp exchange my-broker <public_token>
+yapp accounts my-bank
+yapp remove my-bank          # irreversible; asks for confirmation
+```
 
 ## Development
 

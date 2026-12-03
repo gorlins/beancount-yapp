@@ -5,21 +5,27 @@ Guidance for AI coding agents (and humans) working in this repository.
 ## Project overview
 
 `beancount-yapp` ("Yet Another Plaid Plugin") is a Python package for
-[beancount](https://github.com/beancount/beancount) v3. It has three parts:
+[beancount](https://github.com/beancount/beancount) v3. Its parts:
 
-| Subpackage                  | Purpose                                              | Extra     |
-|-----------------------------|------------------------------------------------------|-----------|
-| `beancount_yapp.plaid`      | Download account/transaction data from Plaid         | (core)    |
-| `beancount_yapp.fava`       | Fava extensions for configuring the plugin           | `[fava]`  |
-| `beancount_yapp.importers`  | beangulp importers for the downloaded data           | (core)    |
+| Module / subpackage                               | Purpose                                      | Extra    |
+|---------------------------------------------------|----------------------------------------------|----------|
+| `beancount_yapp.{client,config,tokens,cli}`       | Download account/transaction data from Plaid | (core)   |
+| `beancount_yapp.fava`                             | Fava extensions for configuring the plugin   | `[fava]` |
+| `beancount_yapp.importers`                        | beangulp importers for the downloaded data   | (core)   |
 
 It is **not published to PyPI**; users install it directly from GitHub with
-`uv add "beancount-yapp[fava] @ git+https://github.com/gorlins/beancount-yapp"`.
+`uv add "beancount-yapp[fava,dotenv] @ git+https://github.com/gorlins/beancount-yapp"`.
 
 ## Layout
 
 ```
 src/beancount_yapp/   package source (src layout)
+  config.py           PlaidSettings: credentials from env / .env
+  tokens.py           TokenStore protocol; keyring and in-memory stores
+  client.py           PlaidClient: accounts, transactions (sync/get), Link, Items
+  cli.py              `yapp` console script
+  fava/               fava extensions
+  importers/          beangulp importers
 tests/                pytest tests
 pyproject.toml        metadata, deps, tool config (hatchling + hatch-vcs)
 uv.lock               committed lockfile
@@ -43,12 +49,28 @@ runs them on Python 3.11–3.14.
 ## Conventions
 
 - Python >= 3.11. Full type hints; mypy runs in strict mode.
-- `plaid-python` is a core dependency. `fava` is optional (the `[fava]` extra)
-  and must only be imported inside `beancount_yapp.fava` so the rest of the
-  package works without it.
+- Imports within the package:
+  - Same package or below: always relative (`from .client import ...`,
+    `from .importers.base import ...`).
+  - Going up a level (`from ..x import ...`) should be rare and is a judgment
+    call; an absolute `beancount_yapp...` import is often clearer there. Needing
+    many upward imports suggests the code belongs elsewhere.
+  - Tests and user-facing examples import `beancount_yapp` absolutely.
+- Everything in this package is Plaid-related, so don't add a `plaid`
+  namespace level; Plaid API code lives in top-level modules (`client.py` ...).
+  Keep `beancount_yapp/__init__.py` free of heavy imports (plaid-python is slow
+  to import); import from the specific module instead.
+- `plaid-python` and `keyring` are core dependencies. Optional extras:
+  `[fava]` (only imported inside `beancount_yapp.fava`) and `[dotenv]`
+  (imported lazily in `config.py`; a missing install is ignored). Keep
+  optional imports lazy so the rest of the package works without them.
 - Add tests for new behavior under `tests/`. Never call the real Plaid API in
   tests; mock it or use recorded fixtures with no real credentials or account data.
 - Never commit secrets, Plaid tokens, or real financial data.
+- Library code must not prompt or print; interactive behavior (getpass,
+  confirmations) lives in `cli.py`. Plaid calls go through `PlaidClient`, which
+  takes an injectable `PlaidApi` and `TokenStore` so tests can use
+  `MagicMock`/`MemoryTokenStore` (see `tests/conftest.py`).
 - When adding a dependency, use `uv add` (or `uv add --optional <extra>` /
   `uv add --dev`) so `pyproject.toml` and `uv.lock` stay in sync.
 

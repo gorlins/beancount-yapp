@@ -19,11 +19,18 @@ classifiers = [
 dependencies = [
     "beancount>=3.0",
     "beangulp>=0.2",
+    "keyring>=25.7.0",
     "plaid-python>=47",
 ]
 
+[project.scripts]
+yapp = "beancount_yapp.cli:main"
+
 [project.optional-dependencies]
 fava = ["fava>=1.26"]
+dotenv = [
+    "python-dotenv>=1.2.4",
+]
 
 [project.urls]
 Homepage = "https://github.com/gorlins/beancount-yapp"

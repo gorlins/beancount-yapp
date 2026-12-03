@@ -1,7 +1,7 @@
 """beancount-yapp: Yet Another Plaid Plugin for beancount."""
 
 try:
-    from beancount_yapp._version import __version__
+    from ._version import __version__
 except ImportError:  # pragma: no cover - only when running from an unbuilt checkout
     from importlib.metadata import PackageNotFoundError, version
 
