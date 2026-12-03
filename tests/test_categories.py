@@ -1,6 +1,6 @@
 import pytest
 
-from beancount_yapp.categories import NEEDS_WANTS, CategoryMapper, account_component, plaid_payee
+from beancount_yapp.categories import CategoryMapper, account_component
 
 
 def test_account_component() -> None:
@@ -19,6 +19,14 @@ def test_default_mapper(primary: str, detailed: str, expected: str) -> None:
     assert CategoryMapper()(primary, detailed) == expected
 
 
+HIERARCHY = {
+    "Expenses:Needs": ["FOOD_AND_DRINK_GROCERIES"],
+    "Expenses:Wants": ["FOOD_AND_DRINK", "TRAVEL"],
+    "Liabilities:Z": ["LOAN_PAYMENTS"],
+    "Assets:Z:Transfers": ["TRANSFER_IN"],
+}
+
+
 @pytest.mark.parametrize(
     ("primary", "detailed", "expected"),
     [
@@ -31,14 +39,5 @@ def test_default_mapper(primary: str, detailed: str, expected: str) -> None:
         ("OTHER", "OTHER_OTHER", "Expenses:Other:Other"),
     ],
 )
-def test_needs_wants(primary: str, detailed: str, expected: str) -> None:
-    assert CategoryMapper(NEEDS_WANTS)(primary, detailed) == expected
-
-
-def test_plaid_payee() -> None:
-    assert plaid_payee({"merchant_name": "Corner Cafe"}) == "Corner Cafe"
-    assert (
-        plaid_payee({"merchant_name": None, "counterparties": [{"name": "A"}, {"name": "B"}]})
-        == "B"
-    )
-    assert plaid_payee({}) is None
+def test_hierarchy(primary: str, detailed: str, expected: str) -> None:
+    assert CategoryMapper(HIERARCHY)(primary, detailed) == expected

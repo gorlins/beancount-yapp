@@ -12,6 +12,7 @@ from beangulp.extract import DUPLICATE
 
 from beancount_yapp.categories import CategoryMapper
 from beancount_yapp.importers import TransactionsImporter
+from beancount_yapp.importers.transactions import plaid_payee
 
 ACCOUNT = "Liabilities:Card:Example"
 ACCT_ID = "acct-card-1"
@@ -204,3 +205,10 @@ def test_multi_account_file(tmp_path: Path) -> None:
 def test_requires_accounts() -> None:
     with pytest.raises(ValueError):
         TransactionsImporter({})
+
+
+def test_plaid_payee() -> None:
+    assert plaid_payee({"merchant_name": "Corner Cafe"}) == "Corner Cafe"
+    two = {"merchant_name": None, "counterparties": [{"name": "A"}, {"name": "B"}]}
+    assert plaid_payee(two) == "B"
+    assert plaid_payee({}) is None

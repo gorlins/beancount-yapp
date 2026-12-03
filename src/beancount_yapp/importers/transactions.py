@@ -22,8 +22,6 @@ from beancount.core.number import D
 from beangulp import importer
 from beangulp.extract import DUPLICATE
 
-from ..categories import plaid_payee
-
 #: Metadata key holding Plaid's transaction id; used for deduplication.
 PLAID_ID = "plaid_id"
 
@@ -55,6 +53,18 @@ def load_json(filepath: str | os.PathLike[str]) -> Any:
     """Parse a JSON file, caching by path and modification time."""
     path = os.fspath(filepath)
     return _load_json(path, os.stat(path).st_mtime_ns)
+
+
+def plaid_payee(transaction: Mapping[str, Any]) -> str | None:
+    """Best-guess payee: the merchant name, else the last counterparty's name."""
+    merchant = transaction.get("merchant_name")
+    if merchant:
+        return str(merchant)
+    counterparties = transaction.get("counterparties") or []
+    if counterparties:
+        name = counterparties[-1].get("name")
+        return str(name) if name else None
+    return None
 
 
 def _as_date(value: Any) -> datetime.date:

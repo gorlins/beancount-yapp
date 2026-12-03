@@ -25,7 +25,7 @@ src/beancount_yapp/   package source (src layout)
   client.py           PlaidClient: accounts, transactions (sync/get), Link, Items
   cli.py              `yapp` console script
   export.py           save raw Plaid responses as JSON (`yapp download`)
-  categories.py       payee and personal-finance-category -> account helpers
+  categories.py       CategoryMapper: personal finance category -> account
   fava/               fava extensions
   importers/          beangulp importers (transactions.py: TransactionsImporter)
 tests/                pytest tests

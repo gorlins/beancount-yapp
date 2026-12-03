@@ -10,11 +10,12 @@ from __future__ import annotations
 
 import datetime
 import json
-import re
 from collections.abc import Mapping
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 from typing import Any
+
+from slugify import slugify
 
 #: ``/transactions/get``, ``/transactions/sync`` and ``/investments/transactions/get``.
 KINDS = ("transactions", "sync", "investments")
@@ -37,10 +38,6 @@ def to_plain(obj: Any) -> Any:
     return str(obj)
 
 
-def slug(text: str) -> str:
-    return re.sub(r"[^A-Za-z0-9]+", "-", text).strip("-").lower() or "item"
-
-
 def write_response(
     response: Any,
     out_dir: str | Path,
@@ -57,16 +54,16 @@ def write_response(
     doc["response_time"] = when.isoformat()
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{when:%Y-%m-%d}.{slug(profile)}.{kind}.json"
+    path = out / f"{when:%Y-%m-%d}.{slugify(profile)}.{kind}.json"
     if path.exists():  # several downloads on one day: keep them all
-        path = path.with_name(f"{when:%Y-%m-%dT%H%M%S}.{slug(profile)}.{kind}.json")
+        path = path.with_name(f"{when:%Y-%m-%dT%H%M%S}.{slugify(profile)}.{kind}.json")
     path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
     return path
 
 
 def latest_sync_cursor(out_dir: str | Path, profile: str) -> str:
     """Return ``next_cursor`` from the newest saved sync file for ``profile``, or ``""``."""
-    files = sorted(Path(out_dir).glob(f"*.{slug(profile)}.sync.json"))
+    files = sorted(Path(out_dir).glob(f"*.{slugify(profile)}.sync.json"))
     for path in reversed(files):
         try:
             cursor = json.loads(path.read_text(encoding="utf-8")).get("next_cursor")
