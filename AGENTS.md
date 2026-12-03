@@ -20,6 +20,10 @@ It is **not published to PyPI**; users install it directly from GitHub with
 
 ```
 src/beancount_yapp/   package source (src layout)
+  plaid/config.py     PlaidSettings: credentials from env / .env
+  plaid/tokens.py     TokenStore protocol; keyring and in-memory stores
+  plaid/client.py     PlaidClient: accounts, transactions (sync/get), Link, Items
+  plaid/cli.py        `yapp-plaid` console script
 tests/                pytest tests
 pyproject.toml        metadata, deps, tool config (hatchling + hatch-vcs)
 uv.lock               committed lockfile
@@ -49,6 +53,10 @@ runs them on Python 3.11–3.14.
 - Add tests for new behavior under `tests/`. Never call the real Plaid API in
   tests; mock it or use recorded fixtures with no real credentials or account data.
 - Never commit secrets, Plaid tokens, or real financial data.
+- Library code must not prompt or print; interactive behavior (getpass,
+  confirmations) lives in `cli.py`. Plaid calls go through `PlaidClient`, which
+  takes an injectable `PlaidApi` and `TokenStore` so tests can use
+  `MagicMock`/`MemoryTokenStore` (see `tests/conftest.py`).
 - When adding a dependency, use `uv add` (or `uv add --optional <extra>` /
   `uv add --dev`) so `pyproject.toml` and `uv.lock` stay in sync.
 

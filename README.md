@@ -22,6 +22,33 @@ Optional extras:
 |--------|-------------------------------|
 | `fava` | `fava` for the web extensions |
 
+## Plaid usage
+
+Set `PLAID_CLIENT_ID`, `PLAID_SECRET` and optionally `PLAID_ENV` (`production`
+or `sandbox`) in the environment or a `.env` file (see `.env.example`). Access
+tokens are kept in the system keyring under a *profile* name per linked
+institution.
+
+```python
+import datetime
+from beancount_yapp.plaid import PlaidClient
+
+client = PlaidClient()
+accounts = client.get_accounts("my-bank")
+result = client.sync_transactions("my-bank", cursor=saved_cursor)  # added/modified/removed
+txns = client.get_transactions("my-bank", datetime.date(2026, 1, 1), datetime.date(2026, 1, 31))
+```
+
+The `yapp-plaid` command manages tokens and Items:
+
+```bash
+yapp-plaid set-token my-bank          # store an existing access token (prompted)
+yapp-plaid link-token --product investments
+yapp-plaid exchange my-broker <public_token>
+yapp-plaid accounts my-bank
+yapp-plaid remove my-bank             # irreversible; asks for confirmation
+```
+
 ## Development
 
 ```bash
