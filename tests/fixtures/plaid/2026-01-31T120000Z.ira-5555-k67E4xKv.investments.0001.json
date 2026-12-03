@@ -1,0 +1,113 @@
+{
+  "account_id": "k67E4xKvMlhmleEa4pg9hlwGGNnnEeixPolGm",
+  "accounts": [
+    {
+      "account_id": "k67E4xKvMlhmleEa4pg9hlwGGNnnEeixPolGm",
+      "balances": {
+        "available": null,
+        "current": 10320.5,
+        "iso_currency_code": "USD",
+        "last_updated_datetime": null,
+        "limit": null,
+        "margin_loan_amount": null,
+        "unofficial_currency_code": null
+      },
+      "holder_category": "personal",
+      "mask": "5555",
+      "name": "IRA",
+      "official_name": "Plaid IRA",
+      "subtype": "ira",
+      "type": "investment"
+    }
+  ],
+  "investment_transactions": [
+    {
+      "account_id": "k67E4xKvMlhmleEa4pg9hlwGGNnnEeixPolGm",
+      "amount": 1000.0,
+      "cancel_transaction_id": null,
+      "date": "2026-01-22",
+      "fees": 0.0,
+      "investment_transaction_id": "pK99jB3Vwr3V1xpm8ULLDjhVRmPvjwhBZ8AnD",
+      "iso_currency_code": "USD",
+      "name": "BUY Total Market Index Fund ETF",
+      "price": 100.0,
+      "quantity": 10.0,
+      "security_id": "8E4L9XLl6MudjEpwPAAgivmdZRdBPJuvMPlPb",
+      "subtype": "buy",
+      "transaction_datetime": null,
+      "type": "buy",
+      "unofficial_currency_code": null
+    },
+    {
+      "account_id": "k67E4xKvMlhmleEa4pg9hlwGGNnnEeixPolGm",
+      "amount": -12.34,
+      "cancel_transaction_id": null,
+      "date": "2026-01-15",
+      "fees": 0.0,
+      "investment_transaction_id": "gEEVznPmQ4Hd5kyVEJZQIpJDdNgKy4TMwVd2E",
+      "iso_currency_code": "USD",
+      "name": "DIVIDEND Total Market Index Fund ETF",
+      "price": 0.0,
+      "quantity": 0.0,
+      "security_id": "8E4L9XLl6MudjEpwPAAgivmdZRdBPJuvMPlPb",
+      "subtype": "dividend",
+      "transaction_datetime": null,
+      "type": "cash",
+      "unofficial_currency_code": null
+    }
+  ],
+  "item": {
+    "auth_method": null,
+    "available_products": [
+      "balance",
+      "identity"
+    ],
+    "billed_products": [
+      "investments"
+    ],
+    "consent_expiration_time": null,
+    "consented_products": [
+      "transactions"
+    ],
+    "error": null,
+    "institution_id": "ins_109508",
+    "institution_name": "First Platypus Bank",
+    "item_id": "eVBnVMp7zdTJLkRNr33Rs6zr7KNJqBFL9DrE6",
+    "products": [
+      "investments"
+    ],
+    "update_type": "background",
+    "webhook": ""
+  },
+  "request_id": "iv4q3ZlytDA8BsA",
+  "response_time": "2026-01-31T12:00:00+00:00",
+  "securities": [
+    {
+      "cfi_code": null,
+      "close_price": 102.05,
+      "close_price_as_of": "2026-01-30",
+      "cusip": null,
+      "figi": null,
+      "fixed_income": null,
+      "industry": null,
+      "institution_id": null,
+      "institution_security_id": null,
+      "is_cash_equivalent": false,
+      "isin": null,
+      "iso_currency_code": "USD",
+      "market_identifier_code": "XNAS",
+      "name": "Total Market Index Fund ETF",
+      "option_contract": null,
+      "proxy_security_id": null,
+      "sector": null,
+      "security_id": "8E4L9XLl6MudjEpwPAAgivmdZRdBPJuvMPlPb",
+      "sedol": null,
+      "subtype": "etf",
+      "ticker_symbol": "TMIF",
+      "type": "etf",
+      "unofficial_currency_code": null,
+      "update_datetime": null
+    }
+  ],
+  "total_investment_transactions": 2
+}

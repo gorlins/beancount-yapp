@@ -40,6 +40,8 @@ def to_plain(obj: Any) -> Any:
         return {str(k): to_plain(v) for k, v in obj.items()}
     if isinstance(obj, list | tuple):
         return [to_plain(v) for v in obj]
+    if isinstance(obj, datetime.datetime) and obj.utcoffset() == datetime.timedelta(0):
+        return obj.isoformat().replace("+00:00", "Z")  # Plaid's RFC 3339 form
     if isinstance(obj, datetime.date | datetime.datetime):
         return obj.isoformat()
     if isinstance(obj, str | int | float | bool) or obj is None:

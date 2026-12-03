@@ -68,7 +68,13 @@ runs them on Python 3.11–3.14.
   (imported lazily in `config.py`; a missing install is ignored). Keep
   optional imports lazy so the rest of the package works without them.
 - Add tests for new behavior under `tests/`. Never call the real Plaid API in
-  tests; mock it or use recorded fixtures with no real credentials or account data.
+  tests; mock it or use fixtures with no real credentials or account data.
+- `tests/fixtures/plaid/` holds synthetic files in exactly the shape
+  `yapp download` writes; `tests/test_fixtures.py` checks each against
+  plaid-python's response models, round-trips them through a mocked download,
+  and compares extraction to `expected.beancount`. Regenerate that after an
+  intentional change with `UPDATE_GOLDEN=1 uv run pytest tests/test_fixtures.py`
+  and review the diff.
 - Never commit secrets, Plaid tokens, or real financial data.
 - Library code must not prompt or print; interactive behavior (getpass,
   confirmations) lives in `cli.py`. Plaid calls go through `PlaidClient`, which
