@@ -47,9 +47,13 @@ runs them on Python 3.11–3.14.
 ## Conventions
 
 - Python >= 3.11. Full type hints; mypy runs in strict mode.
-- Always use relative imports within the package (`from .client import ...`,
-  `from .._version import ...`). Tests and user-facing examples import
-  `beancount_yapp` absolutely.
+- Imports within the package:
+  - Same package or below: always relative (`from .client import ...`,
+    `from .plaid.config import ...`).
+  - Going up a level (`from ..x import ...`) should be rare and is a judgment
+    call; an absolute `beancount_yapp...` import is often clearer there. Needing
+    many upward imports suggests the code belongs elsewhere.
+  - Tests and user-facing examples import `beancount_yapp` absolutely.
 - `plaid-python` is a core dependency. `fava` is optional (the `[fava]` extra)
   and must only be imported inside `beancount_yapp.fava` so the rest of the
   package works without it.
