@@ -1,0 +1,206 @@
+import datetime
+import io
+import json
+from decimal import Decimal
+from pathlib import Path
+from typing import Any
+
+import pytest
+from beancount.core import data
+from beancount.parser import parser, printer
+from beangulp.extract import DUPLICATE
+
+from beancount_yapp.categories import CategoryMapper
+from beancount_yapp.importers import TransactionsImporter
+
+ACCOUNT = "Liabilities:Card:Example"
+ACCT_ID = "acct-card-1"
+MAPPING = {ACCT_ID: ACCOUNT}
+
+
+def txn(tid: str, date: str, amount: float, **kw: Any) -> dict[str, Any]:
+    t: dict[str, Any] = {
+        "transaction_id": tid,
+        "account_id": ACCT_ID,
+        "date": date,
+        "datetime": None,
+        "amount": amount,
+        "iso_currency_code": "USD",
+        "name": f"Purchase {tid}",
+        "merchant_name": None,
+        "counterparties": [],
+        "pending": False,
+        "location": {"city": None, "lat": None, "lon": None},
+        "personal_finance_category": {
+            "primary": "FOOD_AND_DRINK",
+            "detailed": "FOOD_AND_DRINK_GROCERIES",
+        },
+    }
+    t.update(kw)
+    return t
+
+
+def account(acct_id: str = ACCT_ID, type_: str = "credit", **balances: Any) -> dict[str, Any]:
+    return {
+        "account_id": acct_id,
+        "name": "Example Card",
+        "mask": "1234",
+        "type": type_,
+        "balances": {"current": 42.5, "iso_currency_code": "USD", **balances},
+    }
+
+
+@pytest.fixture
+def get_file(tmp_path: Path) -> Path:
+    doc = {
+        "accounts": [account()],
+        "response_time": "2026-01-31T12:00:00+00:00",
+        # Plaid returns newest first
+        "transactions": [
+            txn("t3", "2026-01-20", 5.0, pending=True),
+            txn(
+                "t2",
+                "2026-01-15",
+                12.34,
+                merchant_name="Corner Grocer",
+                location={"city": "Springfield", "lat": 40.1, "lon": -75.2},
+            ),
+            txn("t1", "2026-01-10", -100.0, name="Payment, thank you"),
+        ],
+    }
+    path = tmp_path / "card.json"
+    path.write_text(json.dumps(doc))
+    return path
+
+
+def write(tmp_path: Path, name: str, doc: Any) -> str:
+    path = tmp_path / name
+    path.write_text(json.dumps(doc) if not isinstance(doc, str) else doc)
+    return str(path)
+
+
+def test_identify(get_file: Path, tmp_path: Path) -> None:
+    imp = TransactionsImporter(MAPPING)
+    assert imp.identify(str(get_file))
+    assert not TransactionsImporter({"other": ACCOUNT}).identify(str(get_file))
+    assert not imp.identify(write(tmp_path, "bad.json", "{not json"))
+    assert not imp.identify(write(tmp_path, "list.json", [1, 2]))
+    assert not imp.identify(write(tmp_path, "data.csv", "a,b"))
+    inv = {"accounts": [account()], "investment_transactions": [], "transactions": []}
+    assert not imp.identify(write(tmp_path, "inv.json", inv))
+
+
+def test_extract(get_file: Path) -> None:
+    imp = TransactionsImporter(MAPPING)
+    entries = imp.extract(str(get_file), [])
+    txns = [e for e in entries if isinstance(e, data.Transaction)]
+
+    assert [t.meta["plaid_id"] for t in txns] == ["t1", "t2"]  # pending skipped, oldest first
+    payment, purchase = txns
+    assert payment.postings[0].units.number == Decimal("100.0")
+    assert purchase.postings[0].units.number == Decimal("-12.34")
+    assert purchase.postings[0].account == ACCOUNT
+    assert len(purchase.postings) == 1
+    assert purchase.payee is None
+    assert purchase.narration == "Purchase t2"
+    assert purchase.meta["plaid_payee"] == "Corner Grocer"
+    assert purchase.meta["plaid_pf_detailed"] == "FOOD_AND_DRINK_GROCERIES"
+    assert purchase.meta["city"] == "Springfield"
+    assert purchase.meta["lat"] == "40.1"
+    assert "datetime" not in purchase.meta
+
+    (bal,) = [e for e in entries if isinstance(e, data.Balance)]
+    assert bal.date == datetime.date(2026, 1, 31)
+    assert bal.amount.number == Decimal("-42.5")  # credit balance is a liability
+
+    for e in entries:
+        data.sanity_check_types(e)
+    assert imp.date(str(get_file)) == datetime.date(2026, 1, 15)
+
+
+def test_extract_prints_and_parses(get_file: Path) -> None:
+    entries = TransactionsImporter(MAPPING).extract(str(get_file), [])
+    buf = io.StringIO()
+    printer.print_entries(entries, file=buf)
+    _, errors, _ = parser.parse_string(buf.getvalue())
+    assert not errors
+
+
+def test_balance_prefers_last_updated(tmp_path: Path) -> None:
+    doc = {
+        "accounts": [account(type_="depository", last_updated_datetime="2026-02-01T08:00:00Z")],
+        "response_time": "2026-02-03T00:00:00Z",
+        "transactions": [],
+    }
+    entries = TransactionsImporter(MAPPING).extract(write(tmp_path, "d.json", doc), [])
+    (bal,) = entries
+    assert bal.date == datetime.date(2026, 2, 1)
+    assert bal.amount.number == Decimal("42.5")
+
+
+def test_no_balance_option(get_file: Path) -> None:
+    entries = TransactionsImporter(MAPPING, balance=False).extract(str(get_file), [])
+    assert all(isinstance(e, data.Transaction) for e in entries)
+
+
+def test_sync_file_modified_wins(tmp_path: Path) -> None:
+    doc = {
+        "accounts": [account()],
+        "added": [txn("t1", "2026-01-10", 10.0)],
+        "modified": [txn("t1", "2026-01-10", 11.0)],
+        "removed": [{"transaction_id": "gone"}],
+        "next_cursor": "c",
+    }
+    path = write(tmp_path, "sync.json", doc)
+    imp = TransactionsImporter(MAPPING, balance=False)
+    assert imp.identify(path)
+    (t,) = imp.extract(path, [])
+    assert t.postings[0].units.number == Decimal("-11.0")
+
+
+def test_categorize_adds_balancing_posting(get_file: Path) -> None:
+    imp = TransactionsImporter(MAPPING, categorize=CategoryMapper(), balance=False)
+    _, purchase = imp.extract(str(get_file), [])
+    assert [p.account for p in purchase.postings] == [ACCOUNT, "Expenses:FoodAndDrink:Groceries"]
+    assert sum(p.units.number for p in purchase.postings) == 0
+
+
+def test_deduplicate_by_plaid_id(get_file: Path) -> None:
+    imp = TransactionsImporter(MAPPING, balance=False)
+    existing = imp.extract(str(get_file), [])
+    # Same transaction with a different date/amount: only the id matches.
+    old = existing[1]._replace(date=datetime.date(2025, 1, 1))
+    new = imp.extract(str(get_file), [])
+    imp.deduplicate(new, [old])
+    assert DUPLICATE not in new[0].meta
+    assert new[1].meta[DUPLICATE] is old
+
+
+def test_multi_account_file(tmp_path: Path) -> None:
+    doc = {
+        "accounts": [account(), account("chk", type_="depository"), account("unmapped")],
+        "response_time": "2026-01-31T12:00:00+00:00",
+        "transactions": [
+            txn("c1", "2026-01-12", 20.0, account_id="chk"),
+            txn("u1", "2026-01-11", 1.0, account_id="unmapped"),
+            txn("t1", "2026-01-10", 5.0),
+        ],
+    }
+    path = write(tmp_path, "item.json", doc)
+    imp = TransactionsImporter({ACCT_ID: ACCOUNT, "chk": "Assets:Checking"})
+    assert imp.identify(path)
+    assert imp.account(path) == ACCOUNT
+    entries = imp.extract(path, [])
+    txns = [
+        (e.meta["plaid_id"], e.postings[0].account)
+        for e in entries
+        if isinstance(e, data.Transaction)
+    ]
+    assert txns == [("t1", ACCOUNT), ("c1", "Assets:Checking")]
+    balances = {e.account: e.amount.number for e in entries if isinstance(e, data.Balance)}
+    assert balances == {ACCOUNT: Decimal("-42.5"), "Assets:Checking": Decimal("42.5")}
+
+
+def test_requires_accounts() -> None:
+    with pytest.raises(ValueError):
+        TransactionsImporter({})

@@ -52,6 +52,49 @@ yapp accounts my-bank
 yapp remove my-bank          # irreversible; asks for confirmation
 ```
 
+### Downloading and importing
+
+`yapp download` saves the raw Plaid response for one Item as
+`<date>.<profile>.<kind>.json`:
+
+```bash
+yapp download my-bank -o downloads/               # /transactions/get, last 30 days
+yapp download my-bank transactions --start 2026-01-01 --end 2026-06-30 -o downloads/
+yapp download my-bank sync -o downloads/          # /transactions/sync from the last saved cursor
+yapp download my-broker investments -o downloads/ # /investments/transactions/get
+```
+
+Import them with beangulp, mapping Plaid account ids to beancount accounts
+(`yapp accounts my-bank` lists the ids):
+
+```python
+# import.py
+import beangulp
+from beancount_yapp.categories import CategoryMapper
+from beancount_yapp.importers import TransactionsImporter
+
+importers = [
+    TransactionsImporter(
+        {
+            "<plaid account_id>": "Assets:Bank:Checking",
+            "<plaid account_id>": "Liabilities:Bank:Card",
+        },
+        categorize=CategoryMapper(),  # optional: add an Expenses:... posting
+    ),
+]
+
+if __name__ == "__main__":
+    beangulp.Ingest(importers)()
+```
+
+```bash
+python import.py extract downloads/ -e ledger.beancount
+```
+
+Transactions carry `plaid_id` metadata, so re-downloads and overlapping ranges
+are marked as duplicates. Pending transactions are skipped. Investment files are
+downloaded but not imported yet.
+
 ## Development
 
 ```bash

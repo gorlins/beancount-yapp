@@ -24,8 +24,10 @@ src/beancount_yapp/   package source (src layout)
   tokens.py           TokenStore protocol; keyring and in-memory stores
   client.py           PlaidClient: accounts, transactions (sync/get), Link, Items
   cli.py              `yapp` console script
+  export.py           save raw Plaid responses as JSON (`yapp download`)
+  categories.py       payee and personal-finance-category -> account helpers
   fava/               fava extensions
-  importers/          beangulp importers
+  importers/          beangulp importers (transactions.py: TransactionsImporter)
 tests/                pytest tests
 pyproject.toml        metadata, deps, tool config (hatchling + hatch-vcs)
 uv.lock               committed lockfile
@@ -71,6 +73,12 @@ runs them on Python 3.11–3.14.
   confirmations) lives in `cli.py`. Plaid calls go through `PlaidClient`, which
   takes an injectable `PlaidApi` and `TokenStore` so tests can use
   `MagicMock`/`MemoryTokenStore` (see `tests/conftest.py`).
+- Downloaded files are (nearly) raw Plaid JSON responses, one per API call and
+  Item, named `<date>.<profile>.<kind>.json` (`kind`: transactions, sync,
+  investments) with an added top-level `response_time`. Importers read these
+  directly and map Plaid `account_id`s to beancount accounts; don't introduce a
+  reshaped intermediate format.
+- Imported transactions carry `plaid_id` metadata; deduplication relies on it.
 - When adding a dependency, use `uv add` (or `uv add --optional <extra>` /
   `uv add --dev`) so `pyproject.toml` and `uv.lock` stay in sync.
 

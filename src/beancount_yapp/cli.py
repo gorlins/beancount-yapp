@@ -3,18 +3,15 @@
 from __future__ import annotations
 
 import argparse
+import datetime
 import json
 import sys
 from collections.abc import Sequence
 from getpass import getpass
-from typing import Any
 
 from .client import PlaidClient
+from .export import KINDS, latest_sync_cursor, to_plain, write_response
 from .tokens import TokenNotFoundError
-
-
-def _to_jsonable(obj: Any) -> Any:
-    return obj.to_dict() if hasattr(obj, "to_dict") else obj
 
 
 def _cmd_set_token(client: PlaidClient, args: argparse.Namespace) -> int:
@@ -40,7 +37,26 @@ def _cmd_exchange(client: PlaidClient, args: argparse.Namespace) -> int:
 
 def _cmd_accounts(client: PlaidClient, args: argparse.Namespace) -> int:
     response = client.get_accounts(args.profile)
-    print(json.dumps(_to_jsonable(response), indent=2, default=str))
+    print(json.dumps(to_plain(response), indent=2))
+    return 0
+
+
+def _cmd_download(client: PlaidClient, args: argparse.Namespace) -> int:
+    if args.kind == "sync":
+        cursor = (
+            args.cursor
+            if args.cursor is not None
+            else latest_sync_cursor(args.output, args.profile)
+        )
+        response = client.sync_transactions(args.profile, cursor)
+    else:
+        end = args.end or datetime.date.today()
+        start = args.start or end - datetime.timedelta(days=args.days)
+        if args.kind == "investments":
+            response = client.get_investment_transactions(args.profile, start, end)
+        else:
+            response = client.get_transactions(args.profile, start, end)
+    print(write_response(response, args.output, args.profile, args.kind))
     return 0
 
 
@@ -84,6 +100,30 @@ def build_parser() -> argparse.ArgumentParser:
     p = sub.add_parser("accounts", help="print accounts and balances as JSON")
     p.add_argument("profile")
     p.set_defaults(func=_cmd_accounts)
+
+    p = sub.add_parser(
+        "download",
+        help="save a raw Plaid response as JSON for the importers",
+        description=(
+            "Save one Plaid response for PROFILE as <date>.<profile>.<kind>.json. "
+            "kind 'transactions' = /transactions/get, 'investments' = "
+            "/investments/transactions/get (both over --start/--end), 'sync' = "
+            "/transactions/sync continuing from the newest sync file in --output."
+        ),
+    )
+    p.add_argument("profile")
+    p.add_argument("kind", nargs="?", choices=KINDS, default="transactions")
+    p.add_argument("-o", "--output", default=".", help="output directory (default: .)")
+    p.add_argument("--start", type=datetime.date.fromisoformat, help="first date (YYYY-MM-DD)")
+    p.add_argument("--end", type=datetime.date.fromisoformat, help="last date (default: today)")
+    p.add_argument(
+        "--days",
+        type=int,
+        default=30,
+        help="days before --end when --start is omitted (default: 30)",
+    )
+    p.add_argument("--cursor", help="sync: start from this cursor ('' = full history)")
+    p.set_defaults(func=_cmd_download)
 
     p = sub.add_parser("remove", help="remove a profile's Item from Plaid (stops billing)")
     p.add_argument("profile")
