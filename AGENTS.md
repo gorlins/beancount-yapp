@@ -14,7 +14,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 | `beancount_yapp.importers`  | beangulp importers for the downloaded data           | (core)    |
 
 It is **not published to PyPI**; users install it directly from GitHub with
-`uv add "beancount-yapp[fava] @ git+https://github.com/gorlins/beancount-yapp"`.
+`uv add "beancount-yapp[fava,dotenv] @ git+https://github.com/gorlins/beancount-yapp"`.
 
 ## Layout
 
@@ -54,9 +54,10 @@ runs them on Python 3.11–3.14.
     call; an absolute `beancount_yapp...` import is often clearer there. Needing
     many upward imports suggests the code belongs elsewhere.
   - Tests and user-facing examples import `beancount_yapp` absolutely.
-- `plaid-python` is a core dependency. `fava` is optional (the `[fava]` extra)
-  and must only be imported inside `beancount_yapp.fava` so the rest of the
-  package works without it.
+- `plaid-python` and `keyring` are core dependencies. Optional extras:
+  `[fava]` (only imported inside `beancount_yapp.fava`) and `[dotenv]`
+  (imported lazily in `plaid/config.py`; a missing install is ignored). Keep
+  optional imports lazy so the rest of the package works without them.
 - Add tests for new behavior under `tests/`. Never call the real Plaid API in
   tests; mock it or use recorded fixtures with no real credentials or account data.
 - Never commit secrets, Plaid tokens, or real financial data.

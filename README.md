@@ -11,21 +11,23 @@ Yet Another Plaid Plugin for [beancount](https://github.com/beancount/beancount)
 This package is not published to PyPI; install it directly from GitHub with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv add "beancount-yapp[fava] @ git+https://github.com/gorlins/beancount-yapp"
+uv add "beancount-yapp[fava,dotenv] @ git+https://github.com/gorlins/beancount-yapp"
 ```
 
 Pin a release with `@v0.1.0` (or any tag/branch/commit) after the URL.
 
 Optional extras:
 
-| Extra  | Adds                          |
-|--------|-------------------------------|
-| `fava` | `fava` for the web extensions |
+| Extra    | Adds                                      |
+|----------|-------------------------------------------|
+| `fava`   | `fava` for the web extensions             |
+| `dotenv` | `python-dotenv` to load a `.env` file     |
 
 ## Plaid usage
 
 Set `PLAID_CLIENT_ID`, `PLAID_SECRET` and optionally `PLAID_ENV` (`production`
-or `sandbox`) in the environment or a `.env` file (see `.env.example`). Access
+or `sandbox`) in the environment, or in a `.env` file (see `.env.example`;
+needs the `dotenv` extra). Access
 tokens are kept in the system keyring under a *profile* name per linked
 institution.
 

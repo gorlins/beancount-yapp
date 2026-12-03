@@ -154,10 +154,12 @@ dependencies = [
     { name = "beangulp" },
     { name = "keyring" },
     { name = "plaid-python" },
-    { name = "python-dotenv" },
 ]
 
 [package.optional-dependencies]
+dotenv = [
+    { name = "python-dotenv" },
+]
 fava = [
     { name = "fava" },
 ]
@@ -177,9 +179,9 @@ requires-dist = [
     { name = "fava", marker = "extra == 'fava'", specifier = ">=1.26" },
     { name = "keyring", specifier = ">=25.7.0" },
     { name = "plaid-python", specifier = ">=47" },
-    { name = "python-dotenv", specifier = ">=1.2.4" },
+    { name = "python-dotenv", marker = "extra == 'dotenv'", specifier = ">=1.2.4" },
 ]
-provides-extras = ["fava"]
+provides-extras = ["dotenv", "fava"]
 
 [package.metadata.requires-dev]
 dev = [

@@ -1,3 +1,5 @@
+import sys
+
 import plaid
 import pytest
 
@@ -40,3 +42,16 @@ def test_from_env_loads_dotenv(tmp_path, monkeypatch) -> None:  # type: ignore[n
     env.write_text("PLAID_CLIENT_ID=fromfile\nPLAID_SECRET=filesecret\n")
     s = PlaidSettings.from_env(dotenv_path=env)
     assert s.client_id == "fromfile"
+
+
+def test_missing_dotenv_is_ignored(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "dotenv", None)  # makes `import dotenv` fail
+    monkeypatch.setenv("PLAID_CLIENT_ID", "id")
+    monkeypatch.setenv("PLAID_SECRET", "sec")
+    assert PlaidSettings.from_env().client_id == "id"
+
+
+def test_missing_dotenv_with_explicit_path_errors(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setitem(sys.modules, "dotenv", None)
+    with pytest.raises(ConfigError, match=r"beancount-yapp\[dotenv\]"):
+        PlaidSettings.from_env(dotenv_path=".env")

@@ -7,7 +7,6 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import dotenv
 import plaid
 
 ENV_CLIENT_ID = "PLAID_CLIENT_ID"
@@ -22,6 +21,19 @@ _HOSTS = {
 
 class ConfigError(RuntimeError):
     """Raised when required Plaid settings are missing or invalid."""
+
+
+def _load_dotenv(dotenv_path: str | Path | None) -> None:
+    """Load a ``.env`` file if python-dotenv is installed."""
+    try:
+        import dotenv
+    except ImportError:
+        if dotenv_path is not None:
+            raise ConfigError(
+                "Loading a .env file requires python-dotenv; install beancount-yapp[dotenv]"
+            ) from None
+        return
+    dotenv.load_dotenv(dotenv_path, override=False)
 
 
 @dataclass(frozen=True)
@@ -62,11 +74,13 @@ class PlaidSettings:
         (default ``production``). When ``environ`` is not given and
         ``load_dotenv`` is true, a ``.env`` file (``dotenv_path``, or the nearest
         one found by python-dotenv) is loaded first without overriding variables
-        that are already set.
+        that are already set. This needs the optional ``[dotenv]`` extra; without
+        it the ``.env`` step is skipped, unless ``dotenv_path`` was given
+        explicitly, in which case :class:`ConfigError` is raised.
         """
         if environ is None:
             if load_dotenv:
-                dotenv.load_dotenv(dotenv_path, override=False)
+                _load_dotenv(dotenv_path)
             environ = os.environ
 
         missing = [k for k in (ENV_CLIENT_ID, ENV_SECRET) if not environ.get(k)]
