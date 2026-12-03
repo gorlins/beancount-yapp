@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.scripts]
-yapp-plaid = "beancount_yapp.plaid.cli:main"
+yapp = "beancount_yapp.plaid.cli:main"
 
 [project.optional-dependencies]
 fava = ["fava>=1.26"]

@@ -39,14 +39,14 @@ result = client.sync_transactions("my-bank", cursor=saved_cursor)  # added/modif
 txns = client.get_transactions("my-bank", datetime.date(2026, 1, 1), datetime.date(2026, 1, 31))
 ```
 
-The `yapp-plaid` command manages tokens and Items:
+The `yapp` command manages tokens and Items:
 
 ```bash
-yapp-plaid set-token my-bank          # store an existing access token (prompted)
-yapp-plaid link-token --product investments
-yapp-plaid exchange my-broker <public_token>
-yapp-plaid accounts my-bank
-yapp-plaid remove my-bank             # irreversible; asks for confirmation
+yapp set-token my-bank       # store an existing access token (prompted)
+yapp link-token --product investments
+yapp exchange my-broker <public_token>
+yapp accounts my-bank
+yapp remove my-bank          # irreversible; asks for confirmation
 ```
 
 ## Development

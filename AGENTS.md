@@ -23,7 +23,7 @@ src/beancount_yapp/   package source (src layout)
   plaid/config.py     PlaidSettings: credentials from env / .env
   plaid/tokens.py     TokenStore protocol; keyring and in-memory stores
   plaid/client.py     PlaidClient: accounts, transactions (sync/get), Link, Items
-  plaid/cli.py        `yapp-plaid` console script
+  plaid/cli.py        `yapp` console script
 tests/                pytest tests
 pyproject.toml        metadata, deps, tool config (hatchling + hatch-vcs)
 uv.lock               committed lockfile
@@ -47,6 +47,9 @@ runs them on Python 3.11–3.14.
 ## Conventions
 
 - Python >= 3.11. Full type hints; mypy runs in strict mode.
+- Always use relative imports within the package (`from .client import ...`,
+  `from .._version import ...`). Tests and user-facing examples import
+  `beancount_yapp` absolutely.
 - `plaid-python` is a core dependency. `fava` is optional (the `[fava]` extra)
   and must only be imported inside `beancount_yapp.fava` so the rest of the
   package works without it.

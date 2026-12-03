@@ -1,4 +1,4 @@
-"""``yapp-plaid`` command line: manage stored tokens and Plaid Items."""
+"""``yapp`` command line: manage stored tokens and Plaid Items."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from collections.abc import Sequence
 from getpass import getpass
 from typing import Any
 
-from beancount_yapp.plaid.client import PlaidClient
-from beancount_yapp.plaid.tokens import TokenNotFoundError
+from .client import PlaidClient
+from .tokens import TokenNotFoundError
 
 
 def _to_jsonable(obj: Any) -> Any:
@@ -58,7 +58,7 @@ def _cmd_remove(client: PlaidClient, args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="yapp-plaid", description=__doc__)
+    parser = argparse.ArgumentParser(prog="yapp", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("set-token", help="store an access token for a profile")

@@ -33,8 +33,8 @@ from plaid.model.transactions_get_request_options import TransactionsGetRequestO
 from plaid.model.transactions_sync_request import TransactionsSyncRequest
 from plaid.model.transactions_sync_request_options import TransactionsSyncRequestOptions
 
-from beancount_yapp.plaid.config import PlaidSettings
-from beancount_yapp.plaid.tokens import KeyringTokenStore, TokenStore, require_token
+from .config import PlaidSettings
+from .tokens import KeyringTokenStore, TokenStore, require_token
 
 #: Maximum history Plaid will backfill for transactions.
 MAX_DAYS_REQUESTED = 730

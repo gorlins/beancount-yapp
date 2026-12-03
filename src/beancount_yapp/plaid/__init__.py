@@ -8,9 +8,9 @@ Typical use::
     result = client.sync_transactions("my-bank", cursor=saved_cursor)
 """
 
-from beancount_yapp.plaid.client import PlaidClient, SyncResult, plaid_error_code
-from beancount_yapp.plaid.config import ConfigError, PlaidSettings
-from beancount_yapp.plaid.tokens import (
+from .client import PlaidClient, SyncResult, plaid_error_code
+from .config import ConfigError, PlaidSettings
+from .tokens import (
     KeyringTokenStore,
     MemoryTokenStore,
     TokenNotFoundError,
