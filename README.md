@@ -11,18 +11,16 @@ Yet Another Plaid Plugin for [beancount](https://github.com/beancount/beancount)
 This package is not published to PyPI; install it directly from GitHub with [uv](https://docs.astral.sh/uv/):
 
 ```bash
-uv add "beancount-yapp[all] @ git+https://github.com/gorlins/beancount-yapp"
+uv add "beancount-yapp[fava] @ git+https://github.com/gorlins/beancount-yapp"
 ```
 
 Pin a release with `@v0.1.0` (or any tag/branch/commit) after the URL.
 
 Optional extras:
 
-| Extra   | Adds                          |
-|---------|-------------------------------|
-| `plaid` | `plaid-python` for downloads  |
-| `fava`  | `fava` for the web extensions |
-| `all`   | everything above              |
+| Extra  | Adds                          |
+|--------|-------------------------------|
+| `fava` | `fava` for the web extensions |
 
 ## Development
 

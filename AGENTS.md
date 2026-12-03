@@ -9,12 +9,12 @@ Guidance for AI coding agents (and humans) working in this repository.
 
 | Subpackage                  | Purpose                                              | Extra     |
 |-----------------------------|------------------------------------------------------|-----------|
-| `beancount_yapp.plaid`      | Download account/transaction data from Plaid         | `[plaid]` |
+| `beancount_yapp.plaid`      | Download account/transaction data from Plaid         | (core)    |
 | `beancount_yapp.fava`       | Fava extensions for configuring the plugin           | `[fava]`  |
 | `beancount_yapp.importers`  | beangulp importers for the downloaded data           | (core)    |
 
 It is **not published to PyPI**; users install it directly from GitHub with
-`uv add "beancount-yapp[all] @ git+https://github.com/gorlins/beancount-yapp"`.
+`uv add "beancount-yapp[fava] @ git+https://github.com/gorlins/beancount-yapp"`.
 
 ## Layout
 
@@ -38,14 +38,14 @@ uv run mypy src                   # type check (strict)
 ```
 
 All four checks must pass before committing; CI (`.github/workflows/ci.yml`)
-runs them on Python 3.10–3.13.
+runs them on Python 3.11–3.14.
 
 ## Conventions
 
-- Python >= 3.10. Full type hints; mypy runs in strict mode.
-- Optional third-party dependencies (`plaid-python`, `fava`) belong in their
-  extra, and must only be imported inside the subpackage that needs them so the
-  core package and importers work without them.
+- Python >= 3.11. Full type hints; mypy runs in strict mode.
+- `plaid-python` is a core dependency. `fava` is optional (the `[fava]` extra)
+  and must only be imported inside `beancount_yapp.fava` so the rest of the
+  package works without it.
 - Add tests for new behavior under `tests/`. Never call the real Plaid API in
   tests; mock it or use recorded fixtures with no real credentials or account data.
 - Never commit secrets, Plaid tokens, or real financial data.
