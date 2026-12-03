@@ -30,29 +30,57 @@ class CategoryMapper:
             ``{"Expenses:Home": ["RENT_AND_UTILITIES", "HOME_IMPROVEMENT"]}``.
             Codes may be primary (``FOOD_AND_DRINK``) or detailed
             (``FOOD_AND_DRINK_GROCERIES``); a detailed code wins over its primary.
-        default_parent: Parent for categories not in ``hierarchy``.
-        transfer_account: Account for ``TRANSFER_*`` categories not in
-            ``hierarchy``. Transfers ignore the detailed code.
+        expense_parent: Parent for spending categories not in ``hierarchy``.
+        income_parent: Parent for ``INCOME*`` categories not in ``hierarchy``.
+        transfer_parent: Parent for ``TRANSFER_IN*`` / ``TRANSFER_OUT*``
+            categories not in ``hierarchy``.
+        merge_transfer_directions: Map ``TRANSFER_IN_X`` and ``TRANSFER_OUT_X``
+            to the same account, so transfer accounts work as clearing accounts
+            that both legs of a transfer post to.
 
-    Mapping rules, for ``primary=P`` and ``detailed=P_D``:
+    Accounts are built as follows, for ``primary=P`` and ``detailed=P_D``:
 
-    * ``INCOME*``: ``Income:D`` (e.g. ``Income:Wages``).
-    * ``TRANSFER*``: the mapped parent, or ``transfer_account``.
-    * otherwise: ``<parent>:P:D``, e.g. ``Expenses:FoodAndDrink:Groceries``.
+    =====================  ==========================  ==============================
+    category               rule                        example
+    =====================  ==========================  ==============================
+    spending               ``<parent>:P:D``            ``Expenses:FoodAndDrink:Groceries``
+    ``INCOME``             ``<parent>:D``              ``Income:Wages``
+    transfer (merged)      ``<parent>:D``              ``Assets:Transfers:Savings``
+    transfer (unmerged)    ``<parent>:P:D``            ``Assets:Transfers:TransferIn:Savings``
+    =====================  ==========================  ==============================
+
+    When merging, a trailing ``_IN`` / ``_OUT`` is also dropped from ``D``, so
+    ``TRANSFER_IN_OTHER_TRANSFER_IN`` and ``TRANSFER_OUT_OTHER_TRANSFER_OUT``
+    both map to ``Assets:Transfers:OtherTransfer``.
     """
 
     hierarchy: Mapping[str, Sequence[str]] = field(default_factory=dict)
-    default_parent: str = "Expenses"
-    transfer_account: str = "Assets:Transfers"
+    expense_parent: str = "Expenses"
+    income_parent: str = "Income"
+    transfer_parent: str = "Assets:Transfers"
+    merge_transfer_directions: bool = True
 
     def __post_init__(self) -> None:
-        self._parents = {code: parent for parent, codes in self.hierarchy.items() for code in codes}
+        # ``hierarchy`` is written parent -> codes for readability; invert it
+        # for lookup by code.
+        self._parent_by_code = {
+            code: parent for parent, codes in self.hierarchy.items() for code in codes
+        }
 
     def __call__(self, primary: str, detailed: str) -> str:
         detail = detailed.removeprefix(primary + "_")
-        if primary.startswith("TRANSFER"):
-            return self._parents.get(primary, self.transfer_account)
+        parent = self._parent_by_code.get(detailed) or self._parent_by_code.get(primary)
+
         if primary.startswith("INCOME"):
-            return f"{account_component(primary)}:{account_component(detail)}"
-        parent = self._parents.get(detailed) or self._parents.get(primary) or self.default_parent
+            return f"{parent or self.income_parent}:{account_component(detail)}"
+
+        if primary.startswith("TRANSFER_"):
+            parent = parent or self.transfer_parent
+            if self.merge_transfer_directions:
+                direction = primary.removeprefix("TRANSFER_")  # IN / OUT
+                detail = detail.removesuffix("_" + direction)
+                return f"{parent}:{account_component(detail)}"
+            return f"{parent}:{account_component(primary)}:{account_component(detail)}"
+
+        parent = parent or self.expense_parent
         return f"{parent}:{account_component(primary)}:{account_component(detail)}"

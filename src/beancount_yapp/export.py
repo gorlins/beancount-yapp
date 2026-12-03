@@ -1,16 +1,22 @@
 """Save Plaid API responses as (nearly) raw JSON files for the importers.
 
-Each file is the JSON form of one API response for one Item (all its accounts),
-plus a top-level ``response_time`` recording when it was fetched. Files are
-named ``<YYYY-MM-DD>.<profile>.<kind>.json`` where ``kind`` is one of
-:data:`KINDS`.
+Each file is one API response page for one Plaid account, plus two top-level
+keys: ``response_time`` (when the download ran) and ``account_id`` (the account
+the request was scoped to). Files are named::
+
+    <YYYY-MM-DDTHHMMSSZ>.<account label>.<kind>.<page>.json
+
+e.g. ``2026-01-31T120000Z.checking-1234-BxBXxLj1.sync.0001.json``. The account
+label is the slugified account name and mask plus the first
+:data:`ACCOUNT_ID_CHARS` characters of the Plaid ``account_id``; ``kind`` is one
+of :data:`KINDS`. All pages of one download share its timestamp.
 """
 
 from __future__ import annotations
 
 import datetime
 import json
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from dataclasses import fields, is_dataclass
 from pathlib import Path
 from typing import Any
@@ -19,6 +25,9 @@ from slugify import slugify
 
 #: ``/transactions/get``, ``/transactions/sync`` and ``/investments/transactions/get``.
 KINDS = ("transactions", "sync", "investments")
+
+#: How much of the Plaid ``account_id`` goes into file names.
+ACCOUNT_ID_CHARS = 8
 
 
 def to_plain(obj: Any) -> Any:
@@ -38,37 +47,59 @@ def to_plain(obj: Any) -> Any:
     return str(obj)
 
 
-def write_response(
-    response: Any,
+def account_label(account: Mapping[str, Any]) -> str:
+    """File-name label for a Plaid account, e.g. ``checking-1234-BxBXxLj1``."""
+    readable = slugify(f"{account.get('name') or ''} {account.get('mask') or ''}")
+    short_id = str(account["account_id"])[:ACCOUNT_ID_CHARS]
+    return f"{readable}-{short_id}" if readable else short_id
+
+
+def file_name(when: datetime.datetime, account: Mapping[str, Any], kind: str, page: int) -> str:
+    """Name of the file for one page of a download (``page`` counts from 1)."""
+    if kind not in KINDS:
+        raise ValueError(f"kind must be one of {KINDS}, not {kind!r}")
+    stamp = when.astimezone(datetime.UTC).strftime("%Y-%m-%dT%H%M%SZ")
+    return f"{stamp}.{account_label(account)}.{kind}.{page:04d}.json"
+
+
+def write_pages(
+    pages: Iterable[Any],
     out_dir: str | Path,
-    profile: str,
+    account: Mapping[str, Any],
     kind: str,
     *,
     response_time: datetime.datetime | None = None,
-) -> Path:
-    """Write ``response`` to ``out_dir`` and return the file path."""
-    if kind not in KINDS:
-        raise ValueError(f"kind must be one of {KINDS}, not {kind!r}")
+) -> list[Path]:
+    """Write each response page to its own file and return the paths.
+
+    ``account`` is the Plaid account (as from ``/accounts/get``) the requests
+    were scoped to. Existing files are never overwritten.
+    """
     when = response_time or datetime.datetime.now(datetime.UTC)
-    doc = to_plain(response)
-    doc["response_time"] = when.isoformat()
     out = Path(out_dir)
     out.mkdir(parents=True, exist_ok=True)
-    path = out / f"{when:%Y-%m-%d}.{slugify(profile)}.{kind}.json"
-    if path.exists():  # several downloads on one day: keep them all
-        path = path.with_name(f"{when:%Y-%m-%dT%H%M%S}.{slugify(profile)}.{kind}.json")
-    path.write_text(json.dumps(doc, indent=2, sort_keys=True) + "\n", encoding="utf-8")
-    return path
+    paths = []
+    for page_number, page in enumerate(pages, start=1):
+        doc = to_plain(page)
+        doc["response_time"] = when.isoformat()
+        doc["account_id"] = account["account_id"]
+        path = out / file_name(when, account, kind, page_number)
+        with path.open("x", encoding="utf-8") as f:
+            json.dump(doc, f, indent=2, sort_keys=True)
+            f.write("\n")
+        paths.append(path)
+    return paths
 
 
-def latest_sync_cursor(out_dir: str | Path, profile: str) -> str:
-    """Return ``next_cursor`` from the newest saved sync file for ``profile``, or ``""``."""
-    files = sorted(Path(out_dir).glob(f"*.{slugify(profile)}.sync.json"))
-    for path in reversed(files):
-        try:
-            cursor = json.loads(path.read_text(encoding="utf-8")).get("next_cursor")
-        except (OSError, ValueError, AttributeError):
-            continue
-        if cursor:
-            return str(cursor)
-    return ""
+def latest_sync_cursor(out_dir: str | Path, account_id: str) -> str:
+    """Return ``next_cursor`` from the newest sync file for ``account_id``, or ``""``.
+
+    File names sort by download time, then page, so the last one holds the
+    cursor to continue from.
+    """
+    short_id = account_id[:ACCOUNT_ID_CHARS]
+    files = sorted(Path(out_dir).glob(f"*{short_id}.sync.*.json"))
+    if not files:
+        return ""
+    cursor: str = json.loads(files[-1].read_text(encoding="utf-8"))["next_cursor"]
+    return cursor

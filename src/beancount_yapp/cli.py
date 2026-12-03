@@ -8,9 +8,10 @@ import json
 import sys
 from collections.abc import Sequence
 from getpass import getpass
+from typing import Any
 
 from .client import PlaidClient
-from .export import KINDS, latest_sync_cursor, to_plain, write_response
+from .export import KINDS, latest_sync_cursor, to_plain, write_pages
 from .tokens import TokenNotFoundError
 
 
@@ -41,22 +42,45 @@ def _cmd_accounts(client: PlaidClient, args: argparse.Namespace) -> int:
     return 0
 
 
+def _select_accounts(
+    accounts: list[dict[str, Any]], args: argparse.Namespace
+) -> list[dict[str, Any]]:
+    if args.account:
+        by_id = {a["account_id"]: a for a in accounts}
+        missing = [i for i in args.account if i not in by_id]
+        if missing:
+            raise SystemExit(f"error: unknown account id(s) for {args.profile!r}: {missing}")
+        return [by_id[i] for i in args.account]
+    # Plaid only has investment transactions for investment accounts, and vice versa.
+    want_investment = args.kind == "investments"
+    return [a for a in accounts if (a.get("type") == "investment") == want_investment]
+
+
 def _cmd_download(client: PlaidClient, args: argparse.Namespace) -> int:
-    if args.kind == "sync":
-        cursor = (
-            args.cursor
-            if args.cursor is not None
-            else latest_sync_cursor(args.output, args.profile)
-        )
-        response = client.sync_transactions(args.profile, cursor)
-    else:
-        end = args.end or datetime.date.today()
-        start = args.start or end - datetime.timedelta(days=args.days)
-        if args.kind == "investments":
-            response = client.get_investment_transactions(args.profile, start, end)
+    accounts = _select_accounts(to_plain(client.get_accounts(args.profile))["accounts"], args)
+    if args.cursor is not None and len(accounts) != 1:
+        print("error: --cursor needs exactly one account (use --account)", file=sys.stderr)
+        return 1
+    end = args.end or datetime.date.today()
+    start = args.start or end - datetime.timedelta(days=args.days)
+    now = datetime.datetime.now(datetime.UTC)
+
+    for acct in accounts:
+        acct_id = acct["account_id"]
+        pages: list[Any]
+        if args.kind == "sync":
+            cursor = (
+                args.cursor if args.cursor is not None else latest_sync_cursor(args.output, acct_id)
+            )
+            pages = client.sync_pages(args.profile, cursor, acct_id)
+        elif args.kind == "investments":
+            pages = list(
+                client.iter_investment_transaction_pages(args.profile, start, end, [acct_id])
+            )
         else:
-            response = client.get_transactions(args.profile, start, end)
-    print(write_response(response, args.output, args.profile, args.kind))
+            pages = list(client.iter_transaction_pages(args.profile, start, end, [acct_id]))
+        for path in write_pages(pages, args.output, acct, args.kind, response_time=now):
+            print(path)
     return 0
 
 
@@ -103,12 +127,14 @@ def build_parser() -> argparse.ArgumentParser:
 
     p = sub.add_parser(
         "download",
-        help="save a raw Plaid response as JSON for the importers",
+        help="save raw Plaid responses as JSON for the importers",
         description=(
-            "Save one Plaid response for PROFILE as <date>.<profile>.<kind>.json. "
-            "kind 'transactions' = /transactions/get, 'investments' = "
-            "/investments/transactions/get (both over --start/--end), 'sync' = "
-            "/transactions/sync continuing from the newest sync file in --output."
+            "Save raw Plaid responses for PROFILE's accounts, one file per account "
+            "and response page. kind 'transactions' = /transactions/get, "
+            "'investments' = /investments/transactions/get (both over "
+            "--start/--end), 'sync' = /transactions/sync continuing from each "
+            "account's newest sync file in --output. Without --account, "
+            "investment accounts are used for 'investments' and all others otherwise."
         ),
     )
     p.add_argument("profile")
@@ -121,6 +147,12 @@ def build_parser() -> argparse.ArgumentParser:
         type=int,
         default=30,
         help="days before --end when --start is omitted (default: 30)",
+    )
+    p.add_argument(
+        "--account",
+        action="append",
+        metavar="ACCOUNT_ID",
+        help="only this Plaid account id (repeatable; see `yapp accounts`)",
     )
     p.add_argument("--cursor", help="sync: start from this cursor ('' = full history)")
     p.set_defaults(func=_cmd_download)

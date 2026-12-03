@@ -133,3 +133,24 @@ def test_remove_item_forgets_token(
     client.remove_item("bank")
     api.item_remove.assert_called_once()
     assert tokens.get("bank") is None
+
+
+def test_sync_pages_returns_raw_pages(client: PlaidClient, api: MagicMock) -> None:
+    api.transactions_sync.side_effect = [
+        sync_page(["t1"], "c1", True),
+        api_error("TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION"),
+        sync_page(["t1"], "c1", True),
+        sync_page(["t2"], "c2", False),
+    ]
+    pages = client.sync_pages("bank", "c0", account_id="acct")
+    assert [p["next_cursor"] for p in pages] == ["c1", "c2"]
+    assert api.transactions_sync.call_args.args[0].options.account_id == "acct"
+
+
+def test_iter_transaction_pages(client: PlaidClient, api: MagicMock) -> None:
+    api.transactions_get.side_effect = [
+        {"transactions": ["a", "b"], "total_transactions": 3},
+        {"transactions": ["c"], "total_transactions": 3},
+    ]
+    pages = list(client.iter_transaction_pages("bank", START, END, ["x"]))
+    assert [p["transactions"] for p in pages] == [["a", "b"], ["c"]]

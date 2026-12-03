@@ -27,7 +27,8 @@ src/beancount_yapp/   package source (src layout)
   export.py           save raw Plaid responses as JSON (`yapp download`)
   categories.py       CategoryMapper: personal finance category -> account
   fava/               fava extensions
-  importers/          beangulp importers (transactions.py: TransactionsImporter)
+  importers/          beangulp importers: base.py (PlaidImporter base class),
+                      transactions.py (PlaidTransactionImporter: get + sync)
 tests/                pytest tests
 pyproject.toml        metadata, deps, tool config (hatchling + hatch-vcs)
 uv.lock               committed lockfile
@@ -73,11 +74,17 @@ runs them on Python 3.11–3.14.
   confirmations) lives in `cli.py`. Plaid calls go through `PlaidClient`, which
   takes an injectable `PlaidApi` and `TokenStore` so tests can use
   `MagicMock`/`MemoryTokenStore` (see `tests/conftest.py`).
-- Downloaded files are (nearly) raw Plaid JSON responses, one per API call and
-  Item, named `<date>.<profile>.<kind>.json` (`kind`: transactions, sync,
-  investments) with an added top-level `response_time`. Importers read these
-  directly and map Plaid `account_id`s to beancount accounts; don't introduce a
-  reshaped intermediate format.
+- Downloaded files are (nearly) raw Plaid JSON responses: one file per Plaid
+  account and per response page, named
+  `<YYYY-MM-DDTHHMMSSZ>.<account label>.<kind>.<page>.json` (`kind`:
+  transactions, sync, investments), with added top-level `response_time` and
+  `account_id`. The schema is fixed (see `export.py`); never vary names based on
+  what is already on disk. Don't introduce a reshaped intermediate format.
+- One importer instance per Plaid account; an importer identifies a file only
+  by its `account_id`, so two importers never claim the same file. Shared logic
+  lives in `importers/base.py`; subclasses differ only in how they read items.
+  Importer classes are prefixed `Plaid` so they are distinguishable next to
+  other importers in a user's config.
 - Imported transactions carry `plaid_id` metadata; deduplication relies on it.
 - When adding a dependency, use `uv add` (or `uv add --optional <extra>` /
   `uv add --dev`) so `pyproject.toml` and `uv.lock` stay in sync.

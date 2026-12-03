@@ -54,33 +54,41 @@ yapp remove my-bank          # irreversible; asks for confirmation
 
 ### Downloading and importing
 
-`yapp download` saves the raw Plaid response for one Item as
-`<date>.<profile>.<kind>.json`:
+`yapp download` saves raw Plaid responses, one file per account and per
+response page:
 
 ```bash
 yapp download my-bank -o downloads/               # /transactions/get, last 30 days
 yapp download my-bank transactions --start 2026-01-01 --end 2026-06-30 -o downloads/
-yapp download my-bank sync -o downloads/          # /transactions/sync from the last saved cursor
+yapp download my-bank sync -o downloads/          # /transactions/sync, per-account cursor
 yapp download my-broker investments -o downloads/ # /investments/transactions/get
+yapp download my-bank sync --account <account_id> -o downloads/  # just one account
 ```
 
-Import them with beangulp, mapping Plaid account ids to beancount accounts
-(`yapp accounts my-bank` lists the ids):
+Files are named `<UTC time>.<account name>-<mask>-<id prefix>.<kind>.<page>.json`,
+e.g. `2026-01-31T120000Z.checking-1234-BxBXxLj1.sync.0001.json`. Each holds the
+response as returned by Plaid plus `response_time` and `account_id`. Sync
+downloads continue from the `next_cursor` in that account's newest sync file.
+Without `--account`, `investments` downloads investment accounts and the other
+kinds download all remaining accounts.
+
+Import them with beangulp, one importer per account (`yapp accounts my-bank`
+lists the ids). The same importer reads both `/transactions/get` and
+`/transactions/sync` files:
 
 ```python
 # import.py
 import beangulp
 from beancount_yapp.categories import CategoryMapper
-from beancount_yapp.importers import TransactionsImporter
+from beancount_yapp.importers import PlaidTransactionImporter
+
+categorize = CategoryMapper()  # optional: add an Expenses:... posting
 
 importers = [
-    TransactionsImporter(
-        {
-            "<checking account_id>": "Assets:Bank:Checking",
-            "<card account_id>": "Liabilities:Bank:Card",
-        },
-        categorize=CategoryMapper(),  # optional: add an Expenses:... posting
+    PlaidTransactionImporter(
+        "Assets:Bank:Checking", "<checking account_id>", categorize=categorize
     ),
+    PlaidTransactionImporter("Liabilities:Bank:Card", "<card account_id>", categorize=categorize),
 ]
 
 if __name__ == "__main__":
@@ -92,8 +100,17 @@ python import.py extract downloads/ -e ledger.beancount
 ```
 
 Transactions carry `plaid_id` metadata, so re-downloads and overlapping ranges
-are marked as duplicates. Pending transactions are skipped. Investment files are
-downloaded but not imported yet.
+are marked as duplicates; repeated balance assertions (one per page) are too.
+Pending transactions are skipped. Investment files are downloaded but not
+imported yet.
+
+`CategoryMapper` builds accounts from Plaid's personal finance categories
+(`Expenses:FoodAndDrink:Groceries`, `Income:Wages`, `Assets:Transfers:Savings`).
+Group categories under your own parents with `hierarchy`, e.g.
+`CategoryMapper({"Expenses:Home": ["RENT_AND_UTILITIES", "HOME_IMPROVEMENT"]})`.
+By default `TRANSFER_IN_X` and `TRANSFER_OUT_X` map to the same account so it
+works as a clearing account for both legs of a transfer; pass
+`merge_transfer_directions=False` to keep them apart.
 
 ## Development
 

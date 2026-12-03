@@ -1,5 +1,6 @@
 """Beangulp importers for data downloaded from Plaid."""
 
-from .transactions import TransactionsImporter
+from .base import PlaidImporter
+from .transactions import PlaidTransactionImporter
 
-__all__ = ["TransactionsImporter"]
+__all__ = ["PlaidImporter", "PlaidTransactionImporter"]
