@@ -3,7 +3,7 @@ import sys
 import plaid
 import pytest
 
-from beancount_yapp.plaid import ConfigError, PlaidSettings
+from beancount_yapp.config import ConfigError, PlaidSettings
 
 
 def test_from_env_defaults_to_production() -> None:

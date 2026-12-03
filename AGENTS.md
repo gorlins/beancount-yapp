@@ -5,13 +5,13 @@ Guidance for AI coding agents (and humans) working in this repository.
 ## Project overview
 
 `beancount-yapp` ("Yet Another Plaid Plugin") is a Python package for
-[beancount](https://github.com/beancount/beancount) v3. It has three parts:
+[beancount](https://github.com/beancount/beancount) v3. Its parts:
 
-| Subpackage                  | Purpose                                              | Extra     |
-|-----------------------------|------------------------------------------------------|-----------|
-| `beancount_yapp.plaid`      | Download account/transaction data from Plaid         | (core)    |
-| `beancount_yapp.fava`       | Fava extensions for configuring the plugin           | `[fava]`  |
-| `beancount_yapp.importers`  | beangulp importers for the downloaded data           | (core)    |
+| Module / subpackage                               | Purpose                                      | Extra    |
+|---------------------------------------------------|----------------------------------------------|----------|
+| `beancount_yapp.{client,config,tokens,cli}`       | Download account/transaction data from Plaid | (core)   |
+| `beancount_yapp.fava`                             | Fava extensions for configuring the plugin   | `[fava]` |
+| `beancount_yapp.importers`                        | beangulp importers for the downloaded data   | (core)   |
 
 It is **not published to PyPI**; users install it directly from GitHub with
 `uv add "beancount-yapp[fava,dotenv] @ git+https://github.com/gorlins/beancount-yapp"`.
@@ -20,10 +20,12 @@ It is **not published to PyPI**; users install it directly from GitHub with
 
 ```
 src/beancount_yapp/   package source (src layout)
-  plaid/config.py     PlaidSettings: credentials from env / .env
-  plaid/tokens.py     TokenStore protocol; keyring and in-memory stores
-  plaid/client.py     PlaidClient: accounts, transactions (sync/get), Link, Items
-  plaid/cli.py        `yapp` console script
+  config.py           PlaidSettings: credentials from env / .env
+  tokens.py           TokenStore protocol; keyring and in-memory stores
+  client.py           PlaidClient: accounts, transactions (sync/get), Link, Items
+  cli.py              `yapp` console script
+  fava/               fava extensions
+  importers/          beangulp importers
 tests/                pytest tests
 pyproject.toml        metadata, deps, tool config (hatchling + hatch-vcs)
 uv.lock               committed lockfile
@@ -49,14 +51,18 @@ runs them on Python 3.11–3.14.
 - Python >= 3.11. Full type hints; mypy runs in strict mode.
 - Imports within the package:
   - Same package or below: always relative (`from .client import ...`,
-    `from .plaid.config import ...`).
+    `from .importers.base import ...`).
   - Going up a level (`from ..x import ...`) should be rare and is a judgment
     call; an absolute `beancount_yapp...` import is often clearer there. Needing
     many upward imports suggests the code belongs elsewhere.
   - Tests and user-facing examples import `beancount_yapp` absolutely.
+- Everything in this package is Plaid-related, so don't add a `plaid`
+  namespace level; Plaid API code lives in top-level modules (`client.py` ...).
+  Keep `beancount_yapp/__init__.py` free of heavy imports (plaid-python is slow
+  to import); import from the specific module instead.
 - `plaid-python` and `keyring` are core dependencies. Optional extras:
   `[fava]` (only imported inside `beancount_yapp.fava`) and `[dotenv]`
-  (imported lazily in `plaid/config.py`; a missing install is ignored). Keep
+  (imported lazily in `config.py`; a missing install is ignored). Keep
   optional imports lazy so the rest of the package works without them.
 - Add tests for new behavior under `tests/`. Never call the real Plaid API in
   tests; mock it or use recorded fixtures with no real credentials or account data.

@@ -2,7 +2,8 @@
 
 Yet Another Plaid Plugin for [beancount](https://github.com/beancount/beancount).
 
-- **`beancount_yapp.plaid`** – utilities to download account and transaction data from Plaid
+- **`beancount_yapp.client`** – `PlaidClient` to download account and transaction data from Plaid
+  (with `config` for credentials, `tokens` for access-token storage, and the `yapp` CLI)
 - **`beancount_yapp.fava`** – fava extensions to configure the plugin
 - **`beancount_yapp.importers`** – [beangulp](https://github.com/beancount/beangulp) importers
 
@@ -33,7 +34,7 @@ institution.
 
 ```python
 import datetime
-from beancount_yapp.plaid import PlaidClient
+from beancount_yapp.client import PlaidClient
 
 client = PlaidClient()
 accounts = client.get_accounts("my-bank")

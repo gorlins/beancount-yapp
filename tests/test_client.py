@@ -5,7 +5,8 @@ from unittest.mock import MagicMock
 import plaid
 import pytest
 
-from beancount_yapp.plaid import MemoryTokenStore, PlaidClient, TokenNotFoundError
+from beancount_yapp.client import PlaidClient
+from beancount_yapp.tokens import MemoryTokenStore, TokenNotFoundError
 
 START = datetime.date(2026, 1, 1)
 END = datetime.date(2026, 1, 31)

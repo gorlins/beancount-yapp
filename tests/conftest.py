@@ -2,7 +2,8 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from beancount_yapp.plaid import MemoryTokenStore, PlaidClient
+from beancount_yapp.client import PlaidClient
+from beancount_yapp.tokens import MemoryTokenStore
 
 
 @pytest.fixture

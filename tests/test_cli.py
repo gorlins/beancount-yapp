@@ -2,14 +2,15 @@ from unittest.mock import MagicMock
 
 import pytest
 
-from beancount_yapp.plaid import MemoryTokenStore, PlaidClient
-from beancount_yapp.plaid.cli import main
+from beancount_yapp.cli import main
+from beancount_yapp.client import PlaidClient
+from beancount_yapp.tokens import MemoryTokenStore
 
 
 def test_set_token_prompts(
     client: PlaidClient, tokens: MemoryTokenStore, monkeypatch: pytest.MonkeyPatch
 ) -> None:
-    monkeypatch.setattr("beancount_yapp.plaid.cli.getpass", lambda prompt: "secret-tok")
+    monkeypatch.setattr("beancount_yapp.cli.getpass", lambda prompt: "secret-tok")
     assert main(["set-token", "card"], client=client) == 0
     assert tokens.get("card") == "secret-tok"
 

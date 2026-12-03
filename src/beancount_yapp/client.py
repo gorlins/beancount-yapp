@@ -1,7 +1,7 @@
 """A thin, testable wrapper around the Plaid API.
 
 Each method takes a *profile* name, looks up that Item's access token in a
-:class:`~beancount_yapp.plaid.tokens.TokenStore`, and calls Plaid. Paginated
+:class:`~beancount_yapp.tokens.TokenStore`, and calls Plaid. Paginated
 endpoints are fetched in full.
 """
 

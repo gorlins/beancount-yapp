@@ -3,8 +3,12 @@ import pytest
 from keyring.backend import KeyringBackend
 from keyring.errors import PasswordDeleteError
 
-from beancount_yapp.plaid import KeyringTokenStore, MemoryTokenStore, TokenNotFoundError
-from beancount_yapp.plaid.tokens import require_token
+from beancount_yapp.tokens import (
+    KeyringTokenStore,
+    MemoryTokenStore,
+    TokenNotFoundError,
+    require_token,
+)
 
 
 class DictKeyring(KeyringBackend):
