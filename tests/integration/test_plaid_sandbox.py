@@ -75,13 +75,15 @@ def beancount_account(account: dict[str, Any]) -> str:
     return f"{root}:Sandbox:Acct{account['account_id'][:6].upper()}"
 
 
-def importers(accounts: list[dict[str, Any]]) -> list[PlaidImporter]:
+def importers(
+    accounts: list[dict[str, Any]], commodities: dict[str, str] | None = None
+) -> list[PlaidImporter]:
     categorize = CategoryMapper()
     imps: list[PlaidImporter] = []
     for acct in accounts:
         name = beancount_account(acct)
         if acct["type"] == "investment":
-            imps.append(PlaidInvestmentImporter(name, acct["account_id"]))
+            imps.append(PlaidInvestmentImporter(name, acct["account_id"], commodities=commodities))
         else:
             imps.append(
                 PlaidTransactionImporter(
@@ -98,9 +100,11 @@ def download(client: PlaidClient, out: Path, *args: str) -> list[Path]:
     return sorted(set(out.glob("*.json")) - before)
 
 
-def run_extract(paths: list[Path], accounts: list[dict[str, Any]]) -> data.Entries:
+def run_extract(
+    paths: list[Path], accounts: list[dict[str, Any]], commodities: dict[str, str] | None = None
+) -> data.Entries:
     """Identify, extract and deduplicate like ``beangulp extract``."""
-    imps = importers(accounts)
+    imps = importers(accounts, commodities)
     extracted = []
     for path in paths:
         matches = [imp for imp in imps if imp.identify(str(path))]
@@ -154,10 +158,12 @@ def test_sync_download_and_import(
     assert len({t.meta["plaid_id"] for t in txns}) == len(txns)
     assert_loads_cleanly(entries)
 
-    # A second sync continues from each account's saved cursor and adds nothing new.
+    # Plaid only returns a cursor for accounts with transactions (not e.g. loans);
+    # either way a second sync continues from the saved cursor and adds nothing new.
     synced = {load(p)["account_id"] for p in files}
-    cursors = {a: latest_sync_cursor(tmp_path, a) for a in synced}
-    assert all(cursors.values())
+    with_txns = {load(p)["account_id"] for p in files if load(p)["added"]}
+    assert with_txns
+    assert all(latest_sync_cursor(tmp_path, a) for a in with_txns)
     again = download(sandbox_client, tmp_path, "sync")
     assert {load(p)["account_id"] for p in again} == synced
     for path in again:
@@ -187,5 +193,12 @@ def test_investments_download_and_import(
         assert_plaid_shape(path)
         assert load(path)["investment_transactions"]
 
-    entries = run_extract(files, sandbox_accounts)
+    # Sandbox funds have no ticker; name them as a user would in `commodities`.
+    commodities = {
+        sec["security_id"]: f"FUND{sec['security_id'][:8].upper()}"
+        for path in files
+        for sec in load(path)["securities"]
+        if not sec.get("ticker_symbol")
+    }
+    entries = run_extract(files, sandbox_accounts, commodities)
     assert transactions(entries)
