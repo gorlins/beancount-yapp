@@ -11,6 +11,7 @@ directory. After an intentional change, regenerate it with::
 """
 
 import copy
+import datetime
 import io
 import json
 import os
@@ -77,8 +78,11 @@ def as_model(path: Path) -> Any:
 def importers() -> list[PlaidTransactionImporter]:
     categorize = CategoryMapper()
     return [
-        PlaidTransactionImporter("Assets:Bank:Checking", CHECKING_ID, categorize=categorize),
-        PlaidTransactionImporter("Liabilities:Bank:Card", CARD_ID, categorize=categorize),
+        PlaidTransactionImporter(account, account_id, categorize=categorize, tz=datetime.UTC)
+        for account, account_id in [
+            ("Assets:Bank:Checking", CHECKING_ID),
+            ("Liabilities:Bank:Card", CARD_ID),
+        ]
     ]
 
 

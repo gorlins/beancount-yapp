@@ -85,7 +85,7 @@ def get_file(tmp_path: Path) -> str:
 
 @pytest.fixture
 def imp() -> PlaidTransactionImporter:
-    return PlaidTransactionImporter(ACCOUNT, ACCT_ID)
+    return PlaidTransactionImporter(ACCOUNT, ACCT_ID, tz=datetime.UTC)
 
 
 def test_base_is_abstract() -> None:
@@ -111,12 +111,10 @@ def test_identify_is_exclusive_per_account(tmp_path: Path) -> None:
     assert not PlaidTransactionImporter("Assets:Other", "other").identify(path)
 
 
-def test_identify_legacy_single_account_file(imp: PlaidTransactionImporter, tmp_path: Path) -> None:
+def test_identify_requires_account_id(imp: PlaidTransactionImporter, tmp_path: Path) -> None:
     doc = get_doc()
-    del doc["account_id"]
-    assert imp.identify(write(tmp_path, "legacy.json", doc))
-    doc["accounts"].append(account("other"))
-    assert not imp.identify(write(tmp_path, "ambiguous.json", doc))
+    del doc["account_id"]  # not written by ``yapp download``
+    assert not imp.identify(write(tmp_path, "f.json", doc))
 
 
 def test_extract(imp: PlaidTransactionImporter, get_file: str) -> None:
@@ -138,7 +136,8 @@ def test_extract(imp: PlaidTransactionImporter, get_file: str) -> None:
     assert "datetime" not in purchase.meta
 
     (bal,) = [e for e in entries if isinstance(e, data.Balance)]
-    assert bal.date == datetime.date(2026, 1, 31)
+    assert bal.date == datetime.date(2026, 2, 1)  # checked at the start of the next day
+    assert bal.meta["plaid_as_of"] == "2026-01-31T12:00:00+00:00"
     assert bal.amount.number == Decimal("-42.5")  # credit balance is a liability
 
     for e in entries:
@@ -170,9 +169,29 @@ def test_balance_prefers_last_updated(imp: PlaidTransactionImporter, tmp_path: P
         "transactions": [],
     }
     (bal,) = imp.extract(write(tmp_path, "d.json", doc), [])
-    assert bal.date == datetime.date(2026, 2, 1)
+    assert bal.date == datetime.date(2026, 2, 2)
     assert bal.amount.number == Decimal("42.5")
     assert imp.date(write(tmp_path, "d.json", doc)) is None
+
+
+def test_balance_date_uses_time_zone(get_file: str) -> None:
+    # 2026-01-31T12:00Z is still Jan 31 at UTC-5 but already Feb 1 at UTC+13.
+    for hours, expected in [(-5, datetime.date(2026, 2, 1)), (13, datetime.date(2026, 2, 2))]:
+        tz = datetime.timezone(datetime.timedelta(hours=hours))
+        entries = PlaidTransactionImporter(ACCOUNT, ACCT_ID, tz=tz).extract(get_file, [])
+        (bal,) = [e for e in entries if isinstance(e, data.Balance)]
+        assert bal.date == expected
+
+
+def test_balance_date_override(get_file: str) -> None:
+    class SameDay(PlaidTransactionImporter):
+        def balance_date(self, as_of: datetime.datetime) -> datetime.date:
+            return as_of.date()
+
+    (bal,) = [
+        e for e in SameDay(ACCOUNT, ACCT_ID).extract(get_file, []) if isinstance(e, data.Balance)
+    ]
+    assert bal.date == datetime.date(2026, 1, 31)
 
 
 def test_no_balance_option(get_file: str) -> None:
@@ -222,6 +241,15 @@ def test_deduplicate_balance_by_account_and_date(
     imp.deduplicate(second, list(first))
     (bal,) = [e for e in second if isinstance(e, data.Balance)]
     assert DUPLICATE in bal.meta
+
+
+def test_deduplicate_balance_moved_by_hand(imp: PlaidTransactionImporter, get_file: str) -> None:
+    (old,) = [e for e in imp.extract(get_file, []) if isinstance(e, data.Balance)]
+    edited = old._replace(date=old.date + datetime.timedelta(days=3))  # fixed up in the ledger
+    new = imp.extract(get_file, [])
+    imp.deduplicate(new, [edited])
+    (bal,) = [e for e in new if isinstance(e, data.Balance)]
+    assert bal.meta[DUPLICATE] is edited
 
 
 def test_plaid_payee() -> None:

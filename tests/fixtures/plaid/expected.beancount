@@ -42,7 +42,7 @@
   Assets:Bank:Checking             -54.17 USD
   Expenses:FoodAndDrink:Groceries   54.17 USD
 
-2026-01-31 balance Assets:Bank:Checking                            1250.75 USD
+2026-02-01 balance Assets:Bank:Checking                            1250.75 USD
   plaid_as_of: "2026-01-31T12:00:00+00:00"
 
 
@@ -56,7 +56,7 @@
   Liabilities:Bank:Card    -120.0 USD
   Expenses:Travel:Flights   120.0 USD
 
-2026-01-31 balance Liabilities:Bank:Card                           -410.0 USD
+2026-02-01 balance Liabilities:Bank:Card                           -410.0 USD
   plaid_as_of: "2026-01-31T12:00:00+00:00"
 
 
@@ -86,7 +86,7 @@
   Liabilities:Bank:Card                     380.0 USD
   Expenses:LoanPayments:CreditCardPayment  -380.0 USD
 
-; 2026-01-31 balance Liabilities:Bank:Card                           -410.0 USD
+; 2026-02-01 balance Liabilities:Bank:Card                           -410.0 USD
 ;   plaid_as_of: "2026-01-31T12:00:00+00:00"
 
 

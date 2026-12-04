@@ -104,6 +104,14 @@ are marked as duplicates; repeated balance assertions (one per page) are too.
 Pending transactions are skipped. Investment files are downloaded but not
 imported yet.
 
+Each file also yields a `balance` assertion from the account's current balance,
+dated the day after Plaid's `last_updated_datetime` (or the download time) in
+your local time zone (pass `tz=` to choose another), since beancount checks
+balances at the start of a day. A balance taken mid-day may not include all of
+that day's transactions yet; if an assertion fails for that reason, move its
+date in your ledger. Its `plaid_as_of` metadata marks it as already imported, so
+it is not added again at the original date. Pass `balance=False` to skip them.
+
 `CategoryMapper` builds accounts from Plaid's personal finance categories
 (`Expenses:FoodAndDrink:Groceries`, `Income:Wages`, `Assets:Transfers:Savings`).
 Group categories under your own parents with `hierarchy`, e.g.
@@ -111,6 +119,11 @@ Group categories under your own parents with `hierarchy`, e.g.
 By default `TRANSFER_IN_X` and `TRANSFER_OUT_X` map to the same account so it
 works as a clearing account for both legs of a transfer; pass
 `merge_transfer_directions=False` to keep them apart.
+
+Categories keep Plaid's grouping by default, so credit card payments
+(`LOAN_PAYMENTS_CREDIT_CARD_PAYMENT`) are expenses. To treat them as transfers,
+put them under a transfer parent:
+`CategoryMapper({"Assets:Transfers": ["LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"]})`.
 
 ## Development
 

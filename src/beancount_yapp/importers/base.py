@@ -24,6 +24,9 @@ from beangulp.extract import DUPLICATE
 #: Metadata key holding Plaid's transaction id; used for deduplication.
 PLAID_ID = "plaid_id"
 
+#: Metadata key holding when Plaid last updated a balance; used for deduplication.
+PLAID_AS_OF = "plaid_as_of"
+
 #: Account types whose positive Plaid balance is money owed.
 LIABILITY_TYPES = frozenset({"credit", "loan"})
 
@@ -45,18 +48,6 @@ def as_decimal(value: Any) -> Decimal:
     return D(str(value))
 
 
-def file_account_id(doc: Mapping[str, Any]) -> str | None:
-    """The Plaid account a downloaded file belongs to.
-
-    Uses the top-level ``account_id`` written by ``yapp download``; for older
-    files without it, falls back to the only entry in ``accounts``.
-    """
-    if "account_id" in doc:
-        return str(doc["account_id"])
-    accounts = doc.get("accounts") or []
-    return str(accounts[0]["account_id"]) if len(accounts) == 1 else None
-
-
 class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangulp is untyped
     """Base importer for one Plaid account.
 
@@ -70,6 +61,8 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         flag: Flag for imported transactions.
         balance: Whether to emit a ``balance`` assertion from the account's
             current balance.
+        tz: Time zone for dating balance assertions; defaults to the system's
+            local time zone.
     """
 
     #: Top-level response keys holding this importer's items; a file is only
@@ -84,12 +77,14 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         currency: str = "USD",
         flag: str = "*",
         balance: bool = True,
+        tz: datetime.tzinfo | None = None,
     ) -> None:
         self.importer_account = account
         self.account_id = account_id
         self.currency = currency
         self.flag = flag
         self.balance = balance
+        self.tz = tz
 
     @property
     def name(self) -> str:
@@ -117,7 +112,7 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         return (
             isinstance(doc, dict)
             and any(f in doc for f in self.item_fields)
-            and file_account_id(doc) == self.account_id
+            and doc.get("account_id") == self.account_id
         )
 
     def account(self, filepath: str) -> str:
@@ -142,20 +137,27 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         * Transactions match on ``plaid_id`` metadata, which catches re-downloads
           and overlapping date ranges.
         * Balance assertions match on account and date, since every page of a
-          download (and every download that day) carries the same balance.
+          download (and every download that day) carries the same balance, or
+          on account and ``plaid_as_of``, so an assertion whose date was edited
+          by hand is not imported again at its original date.
         """
         by_id: dict[str, data.Directive] = {}
-        balances: dict[tuple[str, datetime.date], data.Directive] = {}
+        balances: dict[tuple[str, object], data.Directive] = {}
         for e in existing:
             if isinstance(e, data.Transaction) and e.meta and PLAID_ID in e.meta:
                 by_id[e.meta[PLAID_ID]] = e
             elif isinstance(e, data.Balance):
                 balances[(e.account, e.date)] = e
+                if e.meta and PLAID_AS_OF in e.meta:
+                    balances[(e.account, str(e.meta[PLAID_AS_OF]))] = e
 
         remaining = []
         for entry in entries:
             if isinstance(entry, data.Balance):
-                target = balances.get((entry.account, entry.date))
+                as_of = (entry.meta or {}).get(PLAID_AS_OF)
+                target = balances.get((entry.account, entry.date)) or (
+                    balances.get((entry.account, str(as_of))) if as_of else None
+                )
             else:
                 plaid_id = (entry.meta or {}).get(PLAID_ID)
                 target = by_id.get(plaid_id) if plaid_id else None
@@ -174,11 +176,24 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
                 return acct  # type: ignore[no-any-return]
         return None
 
+    def balance_date(self, as_of: datetime.datetime) -> datetime.date:
+        """Date for a balance assertion of a balance Plaid reported at ``as_of``.
+
+        Beancount checks a balance at the *start* of its date, so this is the
+        day after ``as_of`` (in :attr:`tz`). That is only right if the balance
+        includes everything dated up to ``as_of``; a balance taken mid-day may
+        not include that day's transactions. Override to choose differently,
+        or edit the assertion's date in the ledger: ``plaid_as_of`` keeps it
+        from being imported again.
+        """
+        return as_of.astimezone(self.tz).date() + datetime.timedelta(days=1)
+
     def balance_entry(self, doc: Mapping[str, Any], filepath: str) -> data.Balance | None:
         """Balance assertion from the account's ``current`` balance.
 
-        Dated by the balance's ``last_updated_datetime`` if Plaid gives one,
-        else the file's ``response_time``. Liability balances are negated.
+        Plaid's balance is as of its ``last_updated_datetime`` if given, else
+        the file's ``response_time``; :meth:`balance_date` dates the assertion.
+        Liability balances are negated.
         """
         acct = self.account_data(doc)
         if acct is None:
@@ -194,8 +209,8 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
             number = -number
         currency = balances.get("iso_currency_code") or self.currency
         return data.Balance(
-            meta=data.new_metadata(filepath, 0, {"plaid_as_of": as_of_dt.isoformat()}),
-            date=as_of_dt.date(),
+            meta=data.new_metadata(filepath, 0, {PLAID_AS_OF: as_of_dt.isoformat()}),
+            date=self.balance_date(as_of_dt),
             account=self.importer_account,
             amount=Amount(number, currency),
             tolerance=None,
