@@ -118,15 +118,15 @@ cost in its own account and cash in another:
 from beancount_yapp.importers import PlaidInvestmentImporter
 
 PlaidInvestmentImporter(
-    "Assets:Broker:IRA",                      # parent account
+    "Assets:Broker:IRA",  # parent account
     "<ira account_id>",
     # defaults shown; {account}, {symbol} and {subtype} are filled in
-    security_account="{account}:{symbol}",    # Assets:Broker:IRA:VTI
+    security_account="{account}:{symbol}",  # Assets:Broker:IRA:VTI
     cash_account="{account}:Cash",
     income_account="Income:Investments:{subtype}",  # Income:Investments:Dividend
     fees_account="Expenses:Investments:Fees",
     gains_account="Income:Investments:Gains",
-    transfer_account=None,                    # e.g. "Assets:Transfers" for deposits
+    transfer_account=None,  # e.g. "Assets:Transfers" for deposits
     commodities={"<security_id or ticker>": "COMMODITY"},  # if a ticker won't do
 )
 ```
