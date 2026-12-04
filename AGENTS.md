@@ -30,7 +30,8 @@ src/beancount_yapp/   package source (src layout)
   importers/          beangulp importers: base.py (PlaidImporter base class),
                       transactions.py (PlaidTransactionImporter: get + sync),
                       investments.py (PlaidInvestmentImporter)
-tests/                pytest tests
+tests/                pytest tests (unit tests; no network)
+  integration/        tests against the real Plaid sandbox (marker plaid_sandbox)
 pyproject.toml        metadata, deps, tool config (hatchling + hatch-vcs)
 uv.lock               committed lockfile
 ```
@@ -41,14 +42,16 @@ Use `uv` for everything; do not use bare `pip`.
 
 ```bash
 uv sync --all-extras              # install package + all extras + dev group
-uv run pytest                     # tests
+uv run pytest                     # unit tests (sandbox tests deselected)
+uv run pytest -m plaid_sandbox    # Plaid sandbox tests; need PLAID_CLIENT_ID/SECRET
 uv run ruff check .               # lint
 uv run ruff format .              # format
 uv run mypy src                   # type check (strict)
 ```
 
 All four checks must pass before committing; CI (`.github/workflows/ci.yml`)
-runs them on Python 3.11–3.14.
+runs them on Python 3.11–3.14. `.github/workflows/integration.yml` runs the
+sandbox tests with the secrets of the `plaid-sandbox` GitHub environment.
 
 ## Conventions
 
@@ -68,8 +71,11 @@ runs them on Python 3.11–3.14.
   `[fava]` (only imported inside `beancount_yapp.fava`) and `[dotenv]`
   (imported lazily in `config.py`; a missing install is ignored). Keep
   optional imports lazy so the rest of the package works without them.
-- Add tests for new behavior under `tests/`. Never call the real Plaid API in
-  tests; mock it or use fixtures with no real credentials or account data.
+- Add tests for new behavior under `tests/`. Unit tests never call the real
+  Plaid API; mock it or use fixtures with no real credentials or account data.
+  Only `tests/integration/` calls Plaid, and only the sandbox environment
+  (forced regardless of `PLAID_ENV`); it creates a sandbox Item per session and
+  removes it afterwards.
 - `tests/fixtures/plaid/` holds synthetic files in exactly the shape
   `yapp download` writes; `tests/test_fixtures.py` checks each against
   plaid-python's response models, round-trips them through a mocked download,

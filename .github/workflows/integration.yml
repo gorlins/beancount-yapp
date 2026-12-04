@@ -1,0 +1,44 @@
+name: Plaid sandbox
+
+# Integration tests against the real Plaid sandbox API. They need the
+# PLAID_CLIENT_ID and PLAID_SECRET secrets of the `plaid-sandbox` environment,
+# so they don't run for pull requests from forks.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "17 6 * * 1"  # weekly, to catch Plaid API changes
+  workflow_dispatch:
+
+concurrency:
+  group: plaid-sandbox-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  sandbox:
+    if: >-
+      github.event_name != 'pull_request' ||
+      github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    environment: plaid-sandbox
+    env:
+      PLAID_CLIENT_ID: ${{ secrets.PLAID_CLIENT_ID }}
+      PLAID_SECRET: ${{ secrets.PLAID_SECRET }}
+      PLAID_ENV: sandbox
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0  # full history + tags for hatch-vcs
+      - uses: astral-sh/setup-uv@v7
+        with:
+          python-version: "3.14"
+      - name: Check sandbox credentials
+        run: |
+          if [ -z "$PLAID_CLIENT_ID" ] || [ -z "$PLAID_SECRET" ]; then
+            echo "::error::PLAID_CLIENT_ID and PLAID_SECRET must be set in the plaid-sandbox environment"
+            exit 1
+          fi
+      - run: uv sync --all-extras
+      - run: uv run pytest -m plaid_sandbox -v
