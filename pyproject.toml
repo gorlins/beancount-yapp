@@ -61,7 +61,10 @@ packages = ["src/beancount_yapp"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
-addopts = ["-ra", "--strict-markers"]
+addopts = ["-ra", "--strict-markers", "-m", "not plaid_sandbox"]
+markers = [
+    "plaid_sandbox: calls the real Plaid sandbox API; needs PLAID_CLIENT_ID and PLAID_SECRET (run with -m plaid_sandbox)",
+]
 
 [tool.ruff]
 line-length = 100
