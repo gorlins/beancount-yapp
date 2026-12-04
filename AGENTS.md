@@ -24,8 +24,12 @@ src/beancount_yapp/   package source (src layout)
   tokens.py           TokenStore protocol; keyring and in-memory stores
   client.py           PlaidClient: accounts, transactions (sync/get), Link, Items
   cli.py              `yapp` console script
+  export.py           save raw Plaid responses as JSON (`yapp download`)
+  categories.py       CategoryMapper: personal finance category -> account
   fava/               fava extensions
-  importers/          beangulp importers
+  importers/          beangulp importers: base.py (PlaidImporter base class),
+                      transactions.py (PlaidTransactionImporter: get + sync),
+                      investments.py (PlaidInvestmentImporter)
 tests/                pytest tests
 pyproject.toml        metadata, deps, tool config (hatchling + hatch-vcs)
 uv.lock               committed lockfile
@@ -65,12 +69,33 @@ runs them on Python 3.11–3.14.
   (imported lazily in `config.py`; a missing install is ignored). Keep
   optional imports lazy so the rest of the package works without them.
 - Add tests for new behavior under `tests/`. Never call the real Plaid API in
-  tests; mock it or use recorded fixtures with no real credentials or account data.
+  tests; mock it or use fixtures with no real credentials or account data.
+- `tests/fixtures/plaid/` holds synthetic files in exactly the shape
+  `yapp download` writes; `tests/test_fixtures.py` checks each against
+  plaid-python's response models, round-trips them through a mocked download,
+  and compares extraction to `expected.beancount`. Regenerate that after an
+  intentional change with `UPDATE_GOLDEN=1 uv run pytest tests/test_fixtures.py`
+  and review the diff.
 - Never commit secrets, Plaid tokens, or real financial data.
 - Library code must not prompt or print; interactive behavior (getpass,
   confirmations) lives in `cli.py`. Plaid calls go through `PlaidClient`, which
   takes an injectable `PlaidApi` and `TokenStore` so tests can use
   `MagicMock`/`MemoryTokenStore` (see `tests/conftest.py`).
+- Downloaded files are (nearly) raw Plaid JSON responses: one file per Plaid
+  account and per response page, named
+  `<YYYY-MM-DDTHHMMSSZ>.<account label>.<kind>.<page>.json` (`kind`:
+  transactions, sync, investments), with added top-level `response_time` and
+  `account_id`. The schema is fixed (see `export.py`); never vary names based on
+  what is already on disk. Don't introduce a reshaped intermediate format.
+- One importer instance per Plaid account; an importer identifies a file only
+  by its `account_id`, so two importers never claim the same file. Shared logic
+  lives in `importers/base.py`; subclasses differ only in how they read items.
+  Importer classes are prefixed `Plaid` so they are distinguishable next to
+  other importers in a user's config.
+- Imported transactions carry `plaid_id` metadata; deduplication relies on it.
+  All metadata the importers set is snake_case with a `plaid_` prefix
+  (beancount metadata values are scalars, so nested Plaid objects are
+  flattened; see `item_metadata` in `importers/base.py`).
 - When adding a dependency, use `uv add` (or `uv add --optional <extra>` /
   `uv add --dev`) so `pyproject.toml` and `uv.lock` stay in sync.
 

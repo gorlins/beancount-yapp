@@ -1,0 +1,214 @@
+{
+  "account_id": "Pp1Vpkl9w8sajvK6oEEKtr7vZxBnGpf7LxxLE",
+  "accounts": [
+    {
+      "account_id": "Pp1Vpkl9w8sajvK6oEEKtr7vZxBnGpf7LxxLE",
+      "balances": {
+        "available": 4590.0,
+        "current": 410.0,
+        "iso_currency_code": "USD",
+        "last_updated_datetime": null,
+        "limit": 5000.0,
+        "unofficial_currency_code": null
+      },
+      "holder_category": "personal",
+      "mask": "3333",
+      "name": "Credit Card",
+      "official_name": "Plaid Credit Card",
+      "subtype": "credit card",
+      "type": "credit"
+    }
+  ],
+  "added": [
+    {
+      "account_id": "Pp1Vpkl9w8sajvK6oEEKtr7vZxBnGpf7LxxLE",
+      "account_owner": null,
+      "amount": 71.3,
+      "authorized_date": "2026-01-19",
+      "authorized_datetime": null,
+      "category": null,
+      "category_id": null,
+      "check_number": null,
+      "counterparties": [
+        {
+          "confidence_level": "VERY_HIGH",
+          "entity_id": null,
+          "logo_url": null,
+          "name": "Pizza Palace",
+          "type": "merchant",
+          "website": null
+        }
+      ],
+      "date": "2026-01-19",
+      "datetime": null,
+      "iso_currency_code": "USD",
+      "location": {
+        "address": null,
+        "city": null,
+        "country": null,
+        "lat": null,
+        "lon": null,
+        "postal_code": null,
+        "region": null,
+        "store_number": null
+      },
+      "logo_url": null,
+      "merchant_entity_id": null,
+      "merchant_name": "Pizza Palace",
+      "name": "PIZZA PALACE",
+      "original_description": null,
+      "payment_channel": "in store",
+      "payment_meta": {
+        "by_order_of": null,
+        "payee": null,
+        "payer": null,
+        "payment_method": null,
+        "payment_processor": null,
+        "ppd_id": null,
+        "reason": null,
+        "reference_number": null
+      },
+      "pending": false,
+      "pending_transaction_id": "Rj6wq8NmXcKv2LdT5pYbE9uHs3Ga7fZo1iWn4",
+      "personal_finance_category": {
+        "confidence_level": "VERY_HIGH",
+        "detailed": "FOOD_AND_DRINK_RESTAURANT",
+        "primary": "FOOD_AND_DRINK"
+      },
+      "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_FOOD_AND_DRINK.png",
+      "transaction_code": null,
+      "transaction_id": "Lk2Hn7VbQ9sXcM4tR8yWdP1aE6uJg3oZf5Ki0",
+      "transaction_type": "place",
+      "unofficial_currency_code": null,
+      "website": null
+    },
+    {
+      "account_id": "Pp1Vpkl9w8sajvK6oEEKtr7vZxBnGpf7LxxLE",
+      "account_owner": null,
+      "amount": -380.0,
+      "authorized_date": "2026-01-25",
+      "authorized_datetime": null,
+      "category": null,
+      "category_id": null,
+      "check_number": null,
+      "counterparties": [],
+      "date": "2026-01-25",
+      "datetime": null,
+      "iso_currency_code": "USD",
+      "location": {
+        "address": null,
+        "city": null,
+        "country": null,
+        "lat": null,
+        "lon": null,
+        "postal_code": null,
+        "region": null,
+        "store_number": null
+      },
+      "logo_url": null,
+      "merchant_entity_id": null,
+      "merchant_name": null,
+      "name": "AUTOPAY PAYMENT - THANK YOU",
+      "original_description": null,
+      "payment_channel": "other",
+      "payment_meta": {
+        "by_order_of": null,
+        "payee": null,
+        "payer": null,
+        "payment_method": null,
+        "payment_processor": null,
+        "ppd_id": null,
+        "reason": null,
+        "reference_number": null
+      },
+      "pending": false,
+      "pending_transaction_id": null,
+      "personal_finance_category": {
+        "confidence_level": "VERY_HIGH",
+        "detailed": "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT",
+        "primary": "LOAN_PAYMENTS"
+      },
+      "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_LOAN_PAYMENTS.png",
+      "transaction_code": null,
+      "transaction_id": "Mn3Bv6Cx9Zl2Kj5Hg8Fd1Sa4Qw7Er0Ty3Ui6",
+      "transaction_type": "special",
+      "unofficial_currency_code": null,
+      "website": null
+    }
+  ],
+  "has_more": false,
+  "modified": [
+    {
+      "account_id": "Pp1Vpkl9w8sajvK6oEEKtr7vZxBnGpf7LxxLE",
+      "account_owner": null,
+      "amount": 125.0,
+      "authorized_date": "2026-01-10",
+      "authorized_datetime": null,
+      "category": null,
+      "category_id": null,
+      "check_number": null,
+      "counterparties": [
+        {
+          "confidence_level": "VERY_HIGH",
+          "entity_id": null,
+          "logo_url": null,
+          "name": "SkyHigh Airlines",
+          "type": "merchant",
+          "website": null
+        }
+      ],
+      "date": "2026-01-10",
+      "datetime": null,
+      "iso_currency_code": "USD",
+      "location": {
+        "address": null,
+        "city": null,
+        "country": null,
+        "lat": null,
+        "lon": null,
+        "postal_code": null,
+        "region": null,
+        "store_number": null
+      },
+      "logo_url": null,
+      "merchant_entity_id": null,
+      "merchant_name": "SkyHigh Airlines",
+      "name": "SKYHIGH AIRLINES",
+      "original_description": null,
+      "payment_channel": "online",
+      "payment_meta": {
+        "by_order_of": null,
+        "payee": null,
+        "payer": null,
+        "payment_method": null,
+        "payment_processor": null,
+        "ppd_id": null,
+        "reason": null,
+        "reference_number": null
+      },
+      "pending": false,
+      "pending_transaction_id": null,
+      "personal_finance_category": {
+        "confidence_level": "VERY_HIGH",
+        "detailed": "TRAVEL_FLIGHTS",
+        "primary": "TRAVEL"
+      },
+      "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_TRAVEL.png",
+      "transaction_code": null,
+      "transaction_id": "Vt8sKf2NqW6cXm9Lr3pYh5dJb1aE7uGo4iZn0",
+      "transaction_type": "digital",
+      "unofficial_currency_code": null,
+      "website": null
+    }
+  ],
+  "next_cursor": "CAESJWpCT0RHV1d6NVpVUXBRbE5KVk9qZ3I0VjdXQ2NyNHYxR3hBR2kiDAj7gq+eBhDI7Ia7ASoMCPuCr54GEMjshrsB",
+  "removed": [
+    {
+      "account_id": "Pp1Vpkl9w8sajvK6oEEKtr7vZxBnGpf7LxxLE",
+      "transaction_id": "Rj6wq8NmXcKv2LdT5pYbE9uHs3Ga7fZo1iWn4"
+    }
+  ],
+  "request_id": "Xf3oPMyuIT2ED8z",
+  "response_time": "2026-01-31T12:00:00+00:00",
+  "transactions_update_status": "HISTORICAL_UPDATE_COMPLETE"
+}

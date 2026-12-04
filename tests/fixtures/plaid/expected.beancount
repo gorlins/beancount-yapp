@@ -1,0 +1,184 @@
+;; -*- mode: beancount -*-
+
+**** 2026-01-31T120000Z.ira-5555-k67E4xKv.investments.0001.json
+
+2026-01-05 * "IRA CONTRIBUTION"
+  plaid_id: "Ab1cDe3fGh5iJk7lMn9oPq1rSt3uVw5xYz7aBc"
+  plaid_subtype: "contribution"
+  plaid_type: "cash"
+  Assets:Broker:IRA:Cash           5000.0 USD
+  Assets:Transfers:Contributions  -5000.0 USD
+
+2026-01-08 * "BUY Total Market Index Fund ETF"
+  plaid_id: "pK99jB3Vwr3V1xpm8ULLDjhVRmPvjwhBZ8AnD"
+  plaid_security_id: "8E4L9XLl6MudjEpwPAAgivmdZRdBPJuvMPlPb"
+  plaid_subtype: "buy"
+  plaid_type: "buy"
+  Assets:Broker:IRA:TMIF         10.0 TMIF {100.0 USD}
+  Assets:Broker:IRA:Cash     -1004.95 USD
+  Expenses:Investments:Fees      4.95 USD
+
+2026-01-22 * "SELL Total Market Index Fund ETF"
+  plaid_id: "Rt5uVw7xYz9aBc1dEf3gHi5jKl7mNo9pQr1sTu"
+  plaid_security_id: "8E4L9XLl6MudjEpwPAAgivmdZRdBPJuvMPlPb"
+  plaid_subtype: "sell"
+  plaid_type: "sell"
+  Assets:Broker:IRA:TMIF       -4.0 TMIF {} @ 105.0 USD
+  Assets:Broker:IRA:Cash     415.05 USD
+  Expenses:Investments:Fees    4.95 USD
+  Income:Investments:Gains
+
+2026-01-28 * "DIVIDEND Total Market Index Fund ETF"
+  plaid_id: "gEEVznPmQ4Hd5kyVEJZQIpJDdNgKy4TMwVd2E"
+  plaid_security_id: "8E4L9XLl6MudjEpwPAAgivmdZRdBPJuvMPlPb"
+  plaid_subtype: "dividend"
+  plaid_type: "cash"
+  Assets:Broker:IRA:Cash        12.34 USD
+  Income:Investments:Dividend  -12.34 USD
+
+2026-01-30 price TMIF                               102.05 USD
+
+2026-01-30 * "MONTHLY ACCOUNT FEE"
+  plaid_id: "Lq7aZ0vKxB2yRmN4pT6sWc8dEf1gHj3kMn5oPr"
+  plaid_subtype: "account fee"
+  plaid_type: "fee"
+  Assets:Broker:IRA:Cash     -25.0 USD
+  Expenses:Investments:Fees   25.0 USD
+
+2026-01-30 * "INTEREST ON CASH"
+  plaid_id: "Vw9xYz1aBc3dEf5gHi7jKl9mNo1pQr3sTu5vWx"
+  plaid_subtype: "interest"
+  plaid_type: "cash"
+  Assets:Broker:IRA:Cash        0.87 USD
+  Income:Investments:Interest  -0.87 USD
+
+
+**** 2026-01-31T120000Z.checking-0000-BxBXxLj1.transactions.0001.json
+
+2026-01-05 * "BEAN THERE COFFEE"
+  plaid_id: "Zr4kWn8xPqT2vLm6Hj9cYdFs3gBa5NeUo1Ki0"
+  plaid_payee: "Bean There"
+  plaid_authorized_date: "2026-01-05"
+  plaid_merchant_name: "Bean There"
+  plaid_payment_channel: "in store"
+  plaid_pf_confidence_level: "VERY_HIGH"
+  plaid_pf_detailed: "FOOD_AND_DRINK_COFFEE"
+  plaid_pf_primary: "FOOD_AND_DRINK"
+  plaid_transaction_type: "place"
+  Assets:Bank:Checking          -12.5 USD
+  Expenses:FoodAndDrink:Coffee   12.5 USD
+
+2026-01-15 * "ACME WIDGETS PAYROLL"
+  plaid_id: "QeWvjxK1dLsM9N3pR6tYuZ2bHcGfA8kD4nEq7"
+  plaid_payee: "Acme Widgets"
+  plaid_authorized_date: "2026-01-15"
+  plaid_merchant_name: "Acme Widgets"
+  plaid_payment_channel: "other"
+  plaid_pf_confidence_level: "VERY_HIGH"
+  plaid_pf_detailed: "INCOME_WAGES"
+  plaid_pf_primary: "INCOME"
+  plaid_transaction_type: "special"
+  Assets:Bank:Checking   2400.0 USD
+  Income:Wages          -2400.0 USD
+
+2026-01-20 * "ONLINE TRANSFER TO SAVINGS"
+  plaid_id: "aEgm7JvQ8XtDLx8EqKbVfyz6xPWnvQhoRaJ5k"
+  plaid_authorized_date: "2026-01-20"
+  plaid_payment_channel: "online"
+  plaid_pf_confidence_level: "VERY_HIGH"
+  plaid_pf_detailed: "TRANSFER_OUT_SAVINGS"
+  plaid_pf_primary: "TRANSFER_OUT"
+  plaid_transaction_type: "digital"
+  Assets:Bank:Checking      -500.0 USD
+  Assets:Transfers:Savings   500.0 USD
+
+2026-01-28 * "CORNER GROCER #12 SPRINGFIELD"
+  plaid_id: "7Bo3ZgRjYLtk1dDE6ynEuA4VKbmJ6xc8pWmzx"
+  plaid_payee: "Corner Grocer"
+  plaid_authorized_date: "2026-01-28"
+  plaid_datetime: "2026-01-28T17:42:00Z"
+  plaid_location_address: "12 Main St"
+  plaid_location_city: "Springfield"
+  plaid_location_country: "US"
+  plaid_location_lat: "39.7817"
+  plaid_location_lon: "-89.6501"
+  plaid_location_postal_code: "62701"
+  plaid_location_region: "IL"
+  plaid_location_store_number: "12"
+  plaid_merchant_name: "Corner Grocer"
+  plaid_payment_channel: "in store"
+  plaid_pf_confidence_level: "VERY_HIGH"
+  plaid_pf_detailed: "FOOD_AND_DRINK_GROCERIES"
+  plaid_pf_primary: "FOOD_AND_DRINK"
+  plaid_transaction_type: "place"
+  Assets:Bank:Checking             -54.17 USD
+  Expenses:FoodAndDrink:Groceries   54.17 USD
+
+2026-02-01 balance Assets:Bank:Checking                            1250.75 USD
+  plaid_as_of: "2026-01-31T12:00:00+00:00"
+
+
+**** 2026-01-31T120000Z.credit-card-3333-Pp1Vpkl9.sync.0001.json
+
+2026-01-10 * "SKYHIGH AIRLINES"
+  plaid_id: "Vt8sKf2NqW6cXm9Lr3pYh5dJb1aE7uGo4iZn0"
+  plaid_payee: "SkyHigh Airlines"
+  plaid_authorized_date: "2026-01-10"
+  plaid_merchant_name: "SkyHigh Airlines"
+  plaid_payment_channel: "online"
+  plaid_pf_confidence_level: "VERY_HIGH"
+  plaid_pf_detailed: "TRAVEL_FLIGHTS"
+  plaid_pf_primary: "TRAVEL"
+  plaid_transaction_type: "digital"
+  Liabilities:Bank:Card    -120.0 USD
+  Expenses:Travel:Flights   120.0 USD
+
+2026-02-01 balance Liabilities:Bank:Card                           -410.0 USD
+  plaid_as_of: "2026-01-31T12:00:00+00:00"
+
+
+**** 2026-01-31T120000Z.credit-card-3333-Pp1Vpkl9.sync.0002.json
+
+; duplicate of 2026-01-31T120000Z.credit-card-3333-Pp1Vpkl9.sync.0001.json:1
+; 2026-01-10 * "SKYHIGH AIRLINES"
+;   plaid_id: "Vt8sKf2NqW6cXm9Lr3pYh5dJb1aE7uGo4iZn0"
+;   plaid_payee: "SkyHigh Airlines"
+;   plaid_authorized_date: "2026-01-10"
+;   plaid_merchant_name: "SkyHigh Airlines"
+;   plaid_payment_channel: "online"
+;   plaid_pf_confidence_level: "VERY_HIGH"
+;   plaid_pf_detailed: "TRAVEL_FLIGHTS"
+;   plaid_pf_primary: "TRAVEL"
+;   plaid_transaction_type: "digital"
+;   Liabilities:Bank:Card    -125.0 USD
+;   Expenses:Travel:Flights   125.0 USD
+
+2026-01-19 * "PIZZA PALACE"
+  plaid_id: "Lk2Hn7VbQ9sXcM4tR8yWdP1aE6uJg3oZf5Ki0"
+  plaid_payee: "Pizza Palace"
+  plaid_authorized_date: "2026-01-19"
+  plaid_merchant_name: "Pizza Palace"
+  plaid_payment_channel: "in store"
+  plaid_pending_transaction_id: "Rj6wq8NmXcKv2LdT5pYbE9uHs3Ga7fZo1iWn4"
+  plaid_pf_confidence_level: "VERY_HIGH"
+  plaid_pf_detailed: "FOOD_AND_DRINK_RESTAURANT"
+  plaid_pf_primary: "FOOD_AND_DRINK"
+  plaid_transaction_type: "place"
+  Liabilities:Bank:Card             -71.3 USD
+  Expenses:FoodAndDrink:Restaurant   71.3 USD
+
+2026-01-25 * "AUTOPAY PAYMENT - THANK YOU"
+  plaid_id: "Mn3Bv6Cx9Zl2Kj5Hg8Fd1Sa4Qw7Er0Ty3Ui6"
+  plaid_authorized_date: "2026-01-25"
+  plaid_payment_channel: "other"
+  plaid_pf_confidence_level: "VERY_HIGH"
+  plaid_pf_detailed: "LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"
+  plaid_pf_primary: "LOAN_PAYMENTS"
+  plaid_transaction_type: "special"
+  Liabilities:Bank:Card                     380.0 USD
+  Expenses:LoanPayments:CreditCardPayment  -380.0 USD
+
+; 2026-02-01 balance Liabilities:Bank:Card                           -410.0 USD
+;   plaid_as_of: "2026-01-31T12:00:00+00:00"
+
+

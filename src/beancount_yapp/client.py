@@ -148,6 +148,30 @@ class PlaidClient:
             has_more = bool(response["has_more"])
             cursor = response["next_cursor"]
 
+    def sync_pages(
+        self,
+        profile: str,
+        cursor: str = "",
+        account_id: str | None = None,
+        *,
+        max_restarts: int = 3,
+    ) -> list[Any]:
+        """Return every raw ``/transactions/sync`` page since ``cursor``.
+
+        Pages are only returned once the run completes. If Plaid reports that
+        data changed mid-pagination, the run restarts from the original
+        ``cursor`` (as Plaid recommends), up to ``max_restarts`` times. Passing
+        ``account_id`` gives an account-scoped cursor.
+        """
+        for attempt in range(max_restarts + 1):
+            try:
+                return list(self.iter_sync_pages(profile, cursor, account_id))
+            except plaid.ApiException as e:
+                if plaid_error_code(e) == _SYNC_MUTATION_ERROR and attempt < max_restarts:
+                    continue
+                raise
+        raise AssertionError("unreachable")  # pragma: no cover
+
     def sync_transactions(
         self,
         profile: str,
@@ -156,41 +180,27 @@ class PlaidClient:
         *,
         max_restarts: int = 3,
     ) -> SyncResult:
-        """Fetch all transaction changes since ``cursor``.
+        """Fetch all transaction changes since ``cursor``, merged into one result.
 
-        If Plaid reports that data changed mid-pagination, the whole run is
-        restarted from the original ``cursor`` (as Plaid recommends), up to
-        ``max_restarts`` times.
+        See :meth:`sync_pages` for restart behavior.
         """
-        for attempt in range(max_restarts + 1):
-            result = SyncResult(next_cursor=cursor)
-            try:
-                for page in self.iter_sync_pages(profile, cursor, account_id):
-                    result.added.extend(page["added"])
-                    result.modified.extend(page["modified"])
-                    result.removed.extend(page["removed"])
-                    result.accounts = list(page["accounts"])
-                    result.next_cursor = page["next_cursor"]
-            except plaid.ApiException as e:
-                if plaid_error_code(e) == _SYNC_MUTATION_ERROR and attempt < max_restarts:
-                    continue
-                raise
-            return result
-        raise AssertionError("unreachable")  # pragma: no cover
+        result = SyncResult(next_cursor=cursor)
+        for page in self.sync_pages(profile, cursor, account_id, max_restarts=max_restarts):
+            result.added.extend(page["added"])
+            result.modified.extend(page["modified"])
+            result.removed.extend(page["removed"])
+            result.accounts = list(page["accounts"])
+            result.next_cursor = page["next_cursor"]
+        return result
 
-    def get_transactions(
+    def iter_transaction_pages(
         self,
         profile: str,
         start_date: datetime.date,
         end_date: datetime.date,
         account_ids: Sequence[str] | None = None,
-    ) -> Any:
-        """Return ``/transactions/get`` for a date range with *all* transactions.
-
-        The returned response is the last page, with its ``transactions`` list
-        replaced by every page's transactions, so ``accounts`` and ``item`` are
-        available alongside.
-        """
+    ) -> Iterator[Any]:
+        """Yield raw ``/transactions/get`` pages for a date range."""
         access_token = self._token(profile)
 
         def request(offset: int) -> Any:
@@ -212,21 +222,16 @@ class PlaidClient:
                 )
             )
 
-        return _fetch_all(request, "transactions", "total_transactions")
+        return _iter_pages(request, "transactions", "total_transactions")
 
-    def get_investment_transactions(
+    def iter_investment_transaction_pages(
         self,
         profile: str,
         start_date: datetime.date,
         end_date: datetime.date,
         account_ids: Sequence[str] | None = None,
-    ) -> Any:
-        """Return ``/investments/transactions/get`` with *all* transactions.
-
-        As with :meth:`get_transactions`, the last page is returned with its
-        ``investment_transactions`` holding every page's results; ``securities``
-        and ``accounts`` are included.
-        """
+    ) -> Iterator[Any]:
+        """Yield raw ``/investments/transactions/get`` pages for a date range."""
         access_token = self._token(profile)
 
         def request(offset: int) -> Any:
@@ -242,7 +247,39 @@ class PlaidClient:
                 )
             )
 
-        return _fetch_all(request, "investment_transactions", "total_investment_transactions")
+        return _iter_pages(request, "investment_transactions", "total_investment_transactions")
+
+    def get_transactions(
+        self,
+        profile: str,
+        start_date: datetime.date,
+        end_date: datetime.date,
+        account_ids: Sequence[str] | None = None,
+    ) -> Any:
+        """Return ``/transactions/get`` for a date range with *all* transactions.
+
+        The returned response is the last page, with its ``transactions`` list
+        replaced by every page's transactions, so ``accounts`` and ``item`` are
+        available alongside.
+        """
+        pages = self.iter_transaction_pages(profile, start_date, end_date, account_ids)
+        return _merge_pages(pages, "transactions")
+
+    def get_investment_transactions(
+        self,
+        profile: str,
+        start_date: datetime.date,
+        end_date: datetime.date,
+        account_ids: Sequence[str] | None = None,
+    ) -> Any:
+        """Return ``/investments/transactions/get`` with *all* transactions.
+
+        As with :meth:`get_transactions`, the last page is returned with its
+        ``investment_transactions`` holding every page's results; ``securities``
+        and ``accounts`` are included.
+        """
+        pages = self.iter_investment_transaction_pages(profile, start_date, end_date, account_ids)
+        return _merge_pages(pages, "investment_transactions")
 
     # --- Link / Item management -------------------------------------------
 
@@ -299,14 +336,23 @@ class PlaidClient:
         return response
 
 
-def _fetch_all(request: Callable[[int], Any], items_field: str, total_field: str) -> Any:
-    """Page through an offset-paginated endpoint until ``total_field`` items are read."""
-    items: list[Any] = []
+def _iter_pages(request: Callable[[int], Any], items_field: str, total_field: str) -> Iterator[Any]:
+    """Yield pages of an offset-paginated endpoint until ``total_field`` items are read."""
+    seen = 0
     while True:
-        response = request(len(items))
-        page = list(response[items_field])
-        items.extend(page)
-        if not page or len(items) >= response[total_field]:
-            break
+        response = request(seen)
+        count = len(response[items_field])
+        seen += count
+        yield response
+        if not count or seen >= response[total_field]:
+            return
+
+
+def _merge_pages(pages: Iterator[Any], items_field: str) -> Any:
+    """Return the last page with ``items_field`` holding every page's items."""
+    items: list[Any] = []
+    response: Any = None
+    for response in pages:
+        items.extend(response[items_field])
     response[items_field] = items
     return response
