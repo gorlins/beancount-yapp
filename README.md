@@ -101,7 +101,10 @@ python import.py extract downloads/ -e ledger.beancount
 
 Transactions carry `plaid_id` metadata, so re-downloads and overlapping ranges
 are marked as duplicates; repeated balance assertions (one per page) are too.
-Pending transactions are skipped.
+Pending transactions are skipped. Every other non-empty field Plaid returns is
+kept as `plaid_`-prefixed metadata, with nested objects flattened
+(`plaid_location_city`, `plaid_pf_detailed`, `plaid_payment_channel`, ...);
+`plaid_payee` is a best guess at the payee from the merchant or counterparty.
 
 Each file also yields a `balance` assertion from the account's current balance,
 dated the day after Plaid's `last_updated_datetime` (or the download time) in

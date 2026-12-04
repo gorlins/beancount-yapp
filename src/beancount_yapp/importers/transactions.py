@@ -14,18 +14,24 @@ from typing import Any, ClassVar
 from beancount.core import data
 from beancount.core.amount import Amount
 
-from .base import PLAID_ID, PlaidImporter, as_date, as_decimal
+from .base import PLAID_ID, PlaidImporter, as_date, as_decimal, item_metadata
 
-#: Location fields copied into transaction metadata.
-LOCATION_FIELDS = (
-    "address",
-    "city",
-    "region",
-    "postal_code",
-    "country",
-    "lat",
-    "lon",
-    "store_number",
+#: Transaction fields not copied into metadata: they are the entry's own id,
+#: date, narration and amount, always the same, or icons.
+EXCLUDED_FIELDS = frozenset(
+    {
+        "transaction_id",
+        "account_id",
+        "date",
+        "name",
+        "amount",
+        "iso_currency_code",
+        "pending",
+        "category",
+        "category_id",
+        "logo_url",
+        "personal_finance_category_icon_url",
+    }
 )
 
 CategoryFn = Callable[[str, str], str]
@@ -83,14 +89,14 @@ class PlaidTransactionImporter(PlaidImporter):
         ]
 
     def _raw_transactions(self, doc: Mapping[str, Any]) -> list[Mapping[str, Any]]:
-        """Posted transactions for this account, oldest first, unique by id."""
-        raw = [t for f in self.item_fields for t in doc.get(f) or []]
-        unique: dict[str, Mapping[str, Any]] = {}
-        for t in raw:
-            if t.get("pending") or t.get("account_id", self.account_id) != self.account_id:
-                continue
-            unique[t["transaction_id"]] = t  # later (modified) wins
-        return sorted(unique.values(), key=lambda t: str(t.get("datetime") or t["date"]))
+        """Posted transactions for this account, oldest first."""
+        raw = [
+            t
+            for f in self.item_fields
+            for t in doc.get(f) or []
+            if not t.get("pending") and t.get("account_id", self.account_id) == self.account_id
+        ]
+        return sorted(raw, key=lambda t: str(t.get("datetime") or t["date"]))
 
     def _transaction(self, t: Mapping[str, Any], filepath: str, lineno: int) -> data.Transaction:
         currency = t.get("iso_currency_code") or self.currency
@@ -99,20 +105,13 @@ class PlaidTransactionImporter(PlaidImporter):
         pfc = t.get("personal_finance_category") or {}
 
         meta = data.new_metadata(filepath, lineno)
-        for key, value in {
-            PLAID_ID: t["transaction_id"],
-            "plaid_payee": plaid_payee(t),
-            "plaid_pf_primary": pfc.get("primary"),
-            "plaid_pf_detailed": pfc.get("detailed"),
-            "datetime": t.get("datetime"),
-        }.items():
-            if value:
-                meta[key] = str(value)
-        location = t.get("location") or {}
-        for key in LOCATION_FIELDS:
-            value = location.get(key)
-            if value not in (None, ""):
-                meta[key] = str(value)
+        meta[PLAID_ID] = str(t["transaction_id"])
+        payee = plaid_payee(t)
+        if payee:
+            meta["plaid_payee"] = payee
+        meta.update(
+            item_metadata(t, exclude=EXCLUDED_FIELDS, rename={"personal_finance_category": "pf"})
+        )
 
         postings = [
             data.Posting(self.importer_account, Amount(number, currency), None, None, None, None)

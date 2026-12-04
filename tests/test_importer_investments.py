@@ -223,7 +223,10 @@ def test_transfer_and_cancel_flagged(imp: PlaidInvestmentImporter, tmp_path: Pat
     moved_in, cancelled = txns(imp.extract(write(tmp_path, doc(moved, cancel)), []))
     assert moved_in.flag == cancelled.flag == "!"
     assert postings(moved_in)["Assets:Broker:ABC"].cost.number_per == Decimal("11")
-    assert cancelled.meta["plaid_cancel_id"] == "b1"
+    assert cancelled.meta["plaid_cancel_transaction_id"] == "b1"
+    assert moved_in.meta["plaid_security_id"] == SEC_ID
+    assert moved_in.meta["plaid_type"] == "transfer"
+    assert "plaid_quantity" not in moved_in.meta  # in the postings already
 
 
 def test_cash_security_is_cash(imp: PlaidInvestmentImporter, tmp_path: Path) -> None:

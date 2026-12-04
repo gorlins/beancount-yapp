@@ -14,7 +14,7 @@ from beancount.core.amount import Amount
 from beancount.core.number import MISSING
 from beancount.core.position import CostSpec
 
-from .base import PLAID_ID, PlaidImporter, as_date, as_decimal
+from .base import PLAID_ID, PlaidImporter, as_date, as_decimal, item_metadata
 
 #: Subtypes of cash received as investment income (Plaid's ``subtype`` values).
 INCOME_SUBTYPES = frozenset(
@@ -26,6 +26,22 @@ INCOME_SUBTYPES = frozenset(
         "long-term capital gain",
         "short-term capital gain",
         "unqualified gain",
+    }
+)
+
+#: Investment transaction fields not copied into metadata: they are the entry's
+#: own id, date, narration and postings.
+EXCLUDED_FIELDS = frozenset(
+    {
+        "investment_transaction_id",
+        "account_id",
+        "date",
+        "name",
+        "amount",
+        "quantity",
+        "price",
+        "fees",
+        "iso_currency_code",
     }
 )
 
@@ -241,15 +257,8 @@ class PlaidInvestmentImporter(PlaidImporter):
                 postings.append(posting(other, Amount(cash_amount, currency)))
 
         meta = data.new_metadata(filepath, lineno)
-        for key, value in {
-            PLAID_ID: t["investment_transaction_id"],
-            "plaid_type": type_,
-            "plaid_subtype": t.get("subtype"),
-            "plaid_cancel_id": t.get("cancel_transaction_id"),
-            "datetime": t.get("transaction_datetime"),
-        }.items():
-            if value:
-                meta[key] = str(value)
+        meta[PLAID_ID] = str(t["investment_transaction_id"])
+        meta.update(item_metadata(t, exclude=EXCLUDED_FIELDS))
 
         return data.Transaction(
             meta=meta,

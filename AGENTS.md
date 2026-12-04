@@ -93,6 +93,9 @@ runs them on Python 3.11–3.14.
   Importer classes are prefixed `Plaid` so they are distinguishable next to
   other importers in a user's config.
 - Imported transactions carry `plaid_id` metadata; deduplication relies on it.
+  All metadata the importers set is snake_case with a `plaid_` prefix
+  (beancount metadata values are scalars, so nested Plaid objects are
+  flattened; see `item_metadata` in `importers/base.py`).
 - When adding a dependency, use `uv add` (or `uv add --optional <extra>` /
   `uv add --dev`) so `pyproject.toml` and `uv.lock` stay in sync.
 

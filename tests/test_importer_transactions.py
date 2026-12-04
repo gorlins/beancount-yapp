@@ -6,6 +6,7 @@ from pathlib import Path
 from typing import Any
 
 import pytest
+from beancount import loader
 from beancount.core import data
 from beancount.parser import parser, printer
 from beangulp.extract import DUPLICATE
@@ -16,6 +17,7 @@ from beancount_yapp.importers.transactions import plaid_payee
 
 ACCOUNT = "Liabilities:Card:Example"
 ACCT_ID = "acct-card-1"
+PFC_TRANSFER_IN = {"primary": "TRANSFER_IN", "detailed": "TRANSFER_IN_ACCOUNT_TRANSFER"}
 
 
 def txn(tid: str, date: str, amount: float, **kw: Any) -> dict[str, Any]:
@@ -131,9 +133,12 @@ def test_extract(imp: PlaidTransactionImporter, get_file: str) -> None:
     assert purchase.narration == "Purchase t2"
     assert purchase.meta["plaid_payee"] == "Corner Grocer"
     assert purchase.meta["plaid_pf_detailed"] == "FOOD_AND_DRINK_GROCERIES"
-    assert purchase.meta["city"] == "Springfield"
-    assert purchase.meta["lat"] == "40.1"
-    assert "datetime" not in purchase.meta
+    assert purchase.meta["plaid_location_city"] == "Springfield"
+    assert purchase.meta["plaid_location_lat"] == "40.1"
+    assert purchase.meta["plaid_merchant_name"] == "Corner Grocer"
+    assert "plaid_datetime" not in purchase.meta  # empty fields are skipped
+    assert "plaid_location_region" not in purchase.meta
+    assert all(k.startswith("plaid_") for k in purchase.meta if k not in ("filename", "lineno"))
 
     (bal,) = [e for e in entries if isinstance(e, data.Balance)]
     assert bal.date == datetime.date(2026, 2, 1)  # checked at the start of the next day
@@ -199,12 +204,12 @@ def test_no_balance_option(get_file: str) -> None:
     assert all(isinstance(e, data.Transaction) for e in entries)
 
 
-def test_sync_file_modified_wins(tmp_path: Path) -> None:
+def test_sync_file_added_and_modified(tmp_path: Path) -> None:
     doc = {
         "account_id": ACCT_ID,
         "accounts": [account()],
-        "added": [txn("t1", "2026-01-10", 10.0)],
-        "modified": [txn("t1", "2026-01-10", 11.0)],
+        "added": [txn("t2", "2026-01-12", 10.0)],
+        "modified": [txn("t1", "2026-01-10", 11.0)],  # changed since an earlier sync
         "removed": [{"transaction_id": "gone"}],
         "next_cursor": "c",
         "has_more": False,
@@ -212,8 +217,48 @@ def test_sync_file_modified_wins(tmp_path: Path) -> None:
     path = write(tmp_path, "sync.json", doc)
     imp = PlaidTransactionImporter(ACCOUNT, ACCT_ID, balance=False)
     assert imp.identify(path)
-    (t,) = imp.extract(path, [])
-    assert t.postings[0].units.number == Decimal("-11.0")
+    assert [t.meta["plaid_id"] for t in imp.extract(path, [])] == ["t1", "t2"]
+
+
+@pytest.mark.parametrize(
+    ("type_", "account_name", "current", "balance"),
+    [
+        # Checking: spent 12.34, deposited 100 -> 87.66 in the account.
+        ("depository", "Assets:Bank:Checking", 87.66, "87.66"),
+        # Credit card: spent 112.34, paid 100 -> 12.34 owed, a negative liability.
+        ("credit", "Liabilities:Bank:Card", 12.34, "-12.34"),
+    ],
+)
+def test_signs_for_debit_and_credit_accounts(
+    tmp_path: Path, type_: str, account_name: str, current: float, balance: str
+) -> None:
+    """Plaid amounts are positive for money leaving the account, whatever its type."""
+    spent = 12.34 if type_ == "depository" else 112.34
+    doc = {
+        "account_id": ACCT_ID,
+        "accounts": [account(type_=type_, current=current)],
+        "response_time": "2026-01-31T12:00:00+00:00",
+        "transactions": [
+            txn("in", "2026-01-12", -100.0, personal_finance_category=PFC_TRANSFER_IN),
+            txn("out", "2026-01-10", spent),
+        ],
+    }
+    imp = PlaidTransactionImporter(
+        account_name, ACCT_ID, categorize=CategoryMapper(), tz=datetime.UTC
+    )
+    entries = imp.extract(write(tmp_path, "f.json", doc), [])
+    out_txn, in_txn, bal = entries
+    assert out_txn.postings[0].units.number == -Decimal(str(spent))  # spending reduces it
+    assert in_txn.postings[0].units.number == Decimal("100.0")  # deposit / payment raises it
+    assert bal.amount.number == Decimal(balance)
+
+    # Starting from zero, the transactions add up to the balance Plaid reports.
+    ledger = io.StringIO()
+    for a in sorted({p.account for e in entries[:2] for p in e.postings}):
+        ledger.write(f"2026-01-01 open {a}\n")
+    printer.print_entries(entries, file=ledger)
+    _, errors, _ = loader.load_string(ledger.getvalue())
+    assert not errors, errors
 
 
 def test_categorize_adds_balancing_posting(get_file: str) -> None:

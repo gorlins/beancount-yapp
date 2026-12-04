@@ -27,6 +27,9 @@ PLAID_ID = "plaid_id"
 #: Metadata key holding when Plaid last updated a balance; used for deduplication.
 PLAID_AS_OF = "plaid_as_of"
 
+#: Prefix of every metadata key the importers set.
+META_PREFIX = "plaid_"
+
 #: Account types whose positive Plaid balance is money owed.
 LIABILITY_TYPES = frozenset({"credit", "loan"})
 
@@ -46,6 +49,35 @@ def as_date(value: Any) -> datetime.date:
 
 def as_decimal(value: Any) -> Decimal:
     return D(str(value))
+
+
+def item_metadata(
+    item: Mapping[str, Any],
+    *,
+    exclude: frozenset[str] = frozenset(),
+    rename: Mapping[str, str] | None = None,
+) -> dict[str, str]:
+    """Non-empty fields of a Plaid item as ``plaid_``-prefixed metadata.
+
+    Nested objects are flattened, joining keys with ``_`` (e.g.
+    ``location.city`` becomes ``plaid_location_city``); ``rename`` shortens a
+    nested object's name (``{"personal_finance_category": "pf"}`` gives
+    ``plaid_pf_primary``). Lists and the top-level fields in ``exclude``
+    (those already in the entry itself) are skipped. Values are strings, so
+    numbers such as coordinates print exactly as Plaid sent them.
+    """
+    rename = rename or {}
+    meta: dict[str, str] = {}
+
+    def add(prefix: str, obj: Mapping[str, Any]) -> None:
+        for key, value in obj.items():
+            if isinstance(value, Mapping):
+                add(f"{prefix}{rename.get(key, key)}_", value)
+            elif value is not None and value != "" and not isinstance(value, list):
+                meta[prefix + key] = str(value)
+
+    add(META_PREFIX, {k: v for k, v in item.items() if k not in exclude})
+    return dict(sorted(meta.items()))
 
 
 class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangulp is untyped
