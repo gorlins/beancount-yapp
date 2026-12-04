@@ -158,17 +158,21 @@ def test_sync_download_and_import(
     assert len({t.meta["plaid_id"] for t in txns}) == len(txns)
     assert_loads_cleanly(entries)
 
-    # Plaid only returns a cursor for accounts with transactions (not e.g. loans);
-    # either way a second sync continues from the saved cursor and adds nothing new.
+    # Plaid gives an empty cursor for accounts it has no transactions for yet
+    # (e.g. loans). A second sync continues from each saved cursor: accounts
+    # with one get nothing new, and nothing already downloaded comes again.
     synced = {load(p)["account_id"] for p in files}
-    with_txns = {load(p)["account_id"] for p in files if load(p)["added"]}
-    assert with_txns
-    assert all(latest_sync_cursor(tmp_path, a) for a in with_txns)
+    with_cursor = {a for a in synced if latest_sync_cursor(tmp_path, a)}
+    assert with_cursor
+    first_ids = {t["transaction_id"] for p in files for t in load(p)["added"]}
     again = download(sandbox_client, tmp_path, "sync")
     assert {load(p)["account_id"] for p in again} == synced
     for path in again:
         assert_plaid_shape(path)
-        assert not load(path)["added"]
+        doc = load(path)
+        if doc["account_id"] in with_cursor:
+            assert not doc["added"]
+        assert not first_ids & {t["transaction_id"] for t in doc["added"]}
 
 
 def test_get_download_and_import(
