@@ -34,7 +34,11 @@ from beancount_yapp.categories import CategoryMapper
 from beancount_yapp.cli import main
 from beancount_yapp.client import PlaidClient
 from beancount_yapp.export import latest_sync_cursor
-from beancount_yapp.importers import PlaidTransactionImporter
+from beancount_yapp.importers import (
+    PlaidImporter,
+    PlaidInvestmentImporter,
+    PlaidTransactionImporter,
+)
 
 FIXTURES = Path(__file__).parent / "fixtures" / "plaid"
 GOLDEN = FIXTURES / "expected.beancount"
@@ -42,6 +46,7 @@ ADDED_KEYS = ("response_time", "account_id")
 
 CHECKING_ID = "BxBXxLj1m4HMXBm9WZZmCWVbPjX16EHwv99vp"
 CARD_ID = "Pp1Vpkl9w8sajvK6oEEKtr7vZxBnGpf7LxxLE"
+IRA_ID = "k67E4xKvMlhmleEa4pg9hlwGGNnnEeixPolGm"
 
 MODELS = {
     "transactions": TransactionsGetResponse,
@@ -75,15 +80,21 @@ def as_model(path: Path) -> Any:
     )
 
 
-def importers() -> list[PlaidTransactionImporter]:
+def importers() -> list[PlaidImporter]:
     categorize = CategoryMapper()
-    return [
+    imps: list[PlaidImporter] = [
         PlaidTransactionImporter(account, account_id, categorize=categorize, tz=datetime.UTC)
         for account, account_id in [
             ("Assets:Bank:Checking", CHECKING_ID),
             ("Liabilities:Bank:Card", CARD_ID),
         ]
     ]
+    imps.append(
+        PlaidInvestmentImporter(
+            "Assets:Broker:IRA", IRA_ID, transfer_account="Assets:Transfers:Contributions"
+        )
+    )
+    return imps
 
 
 @pytest.mark.parametrize("path", fixture_files(), ids=lambda p: p.name)
@@ -116,8 +127,7 @@ def run_extract(paths: list[str]) -> tuple[list[Any], data.Entries]:
 def test_import_matches_golden(monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.chdir(FIXTURES)  # keep file names in the output relative
     extracted, _ = run_extract([p.name for p in fixture_files()])
-    # Investment files aren't claimed by the transaction importer.
-    assert {Path(p).name.split(".")[-3] for p, *_ in extracted} == {"transactions", "sync"}
+    assert {Path(p).name.split(".")[-3] for p, *_ in extracted} == set(MODELS)
 
     out = io.StringIO()
     extract.print_extracted_entries(extracted, out)

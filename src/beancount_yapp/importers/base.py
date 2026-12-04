@@ -140,9 +140,11 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
           download (and every download that day) carries the same balance, or
           on account and ``plaid_as_of``, so an assertion whose date was edited
           by hand is not imported again at its original date.
+        * Prices match on commodity, date and quote currency.
         """
         by_id: dict[str, data.Directive] = {}
         balances: dict[tuple[str, object], data.Directive] = {}
+        prices: dict[tuple[str, datetime.date, str], data.Directive] = {}
         for e in existing:
             if isinstance(e, data.Transaction) and e.meta and PLAID_ID in e.meta:
                 by_id[e.meta[PLAID_ID]] = e
@@ -150,6 +152,8 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
                 balances[(e.account, e.date)] = e
                 if e.meta and PLAID_AS_OF in e.meta:
                     balances[(e.account, str(e.meta[PLAID_AS_OF]))] = e
+            elif isinstance(e, data.Price):
+                prices[(e.currency, e.date, e.amount.currency)] = e
 
         remaining = []
         for entry in entries:
@@ -158,6 +162,8 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
                 target = balances.get((entry.account, entry.date)) or (
                     balances.get((entry.account, str(as_of))) if as_of else None
                 )
+            elif isinstance(entry, data.Price):
+                target = prices.get((entry.currency, entry.date, entry.amount.currency))
             else:
                 plaid_id = (entry.meta or {}).get(PLAID_ID)
                 target = by_id.get(plaid_id) if plaid_id else None

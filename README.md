@@ -101,8 +101,7 @@ python import.py extract downloads/ -e ledger.beancount
 
 Transactions carry `plaid_id` metadata, so re-downloads and overlapping ranges
 are marked as duplicates; repeated balance assertions (one per page) are too.
-Pending transactions are skipped. Investment files are downloaded but not
-imported yet.
+Pending transactions are skipped.
 
 Each file also yields a `balance` assertion from the account's current balance,
 dated the day after Plaid's `last_updated_datetime` (or the download time) in
@@ -111,6 +110,34 @@ balances at the start of a day. A balance taken mid-day may not include all of
 that day's transactions yet; if an assertion fails for that reason, move its
 date in your ledger. Its `plaid_as_of` metadata marks it as already imported, so
 it is not added again at the original date. Pass `balance=False` to skip them.
+
+Investment accounts use `PlaidInvestmentImporter`, which holds each security at
+cost in its own account and cash in another:
+
+```python
+from beancount_yapp.importers import PlaidInvestmentImporter
+
+PlaidInvestmentImporter(
+    "Assets:Broker:IRA",                      # parent account
+    "<ira account_id>",
+    # defaults shown; {account}, {symbol} and {subtype} are filled in
+    security_account="{account}:{symbol}",    # Assets:Broker:IRA:VTI
+    cash_account="{account}:Cash",
+    income_account="Income:Investments:{subtype}",  # Income:Investments:Dividend
+    fees_account="Expenses:Investments:Fees",
+    gains_account="Income:Investments:Gains",
+    transfer_account=None,                    # e.g. "Assets:Transfers" for deposits
+    commodities={"<security_id or ticker>": "COMMODITY"},  # if a ticker won't do
+)
+```
+
+Buys are held at Plaid's price (or at their total cost if that doesn't add up),
+sales reduce lots with `{}` and book a gain, dividends and interest go to the
+income account, and each security's closing price becomes a `price` entry.
+Transfers of securities and cancellations are flagged `!` for review, since
+their cost basis is unknown. There is no balance assertion: Plaid's balance for
+an investment account is its total value. Subclass and override
+`other_account()` to route other cash, e.g. withheld tax, elsewhere.
 
 `CategoryMapper` builds accounts from Plaid's personal finance categories
 (`Expenses:FoodAndDrink:Groceries`, `Income:Wages`, `Assets:Transfers:Savings`).

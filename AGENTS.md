@@ -28,7 +28,8 @@ src/beancount_yapp/   package source (src layout)
   categories.py       CategoryMapper: personal finance category -> account
   fava/               fava extensions
   importers/          beangulp importers: base.py (PlaidImporter base class),
-                      transactions.py (PlaidTransactionImporter: get + sync)
+                      transactions.py (PlaidTransactionImporter: get + sync),
+                      investments.py (PlaidInvestmentImporter)
 tests/                pytest tests
 pyproject.toml        metadata, deps, tool config (hatchling + hatch-vcs)
 uv.lock               committed lockfile
