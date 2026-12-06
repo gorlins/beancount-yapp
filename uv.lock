@@ -179,7 +179,7 @@ requires-dist = [
     { name = "beangulp", specifier = ">=0.2" },
     { name = "fava", marker = "extra == 'fava'", specifier = ">=1.26" },
     { name = "keyring", specifier = ">=25.7.0" },
-    { name = "plaid-python", specifier = ">=47" },
+    { name = "plaid-python", specifier = ">=47,<48" },
     { name = "python-dotenv", marker = "extra == 'dotenv'", specifier = ">=1.2.4" },
     { name = "python-slugify", specifier = ">=9.2.0" },
 ]
