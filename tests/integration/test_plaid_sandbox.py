@@ -159,8 +159,10 @@ def test_sync_download_and_import(
     assert_loads_cleanly(entries)
 
     # Plaid gives an empty cursor for accounts it has no transactions for yet
-    # (e.g. loans). A second sync continues from each saved cursor: accounts
-    # with one get nothing new, and nothing already downloaded comes again.
+    # (e.g. loans). A second sync continues from each saved cursor, so nothing
+    # already downloaded comes again. It may still bring new transactions: the
+    # sandbox can post some (e.g. to its CD) after the historical pull reports
+    # complete, so "nothing new" isn't something Plaid promises.
     synced = {load(p)["account_id"] for p in files}
     with_cursor = {a for a in synced if latest_sync_cursor(tmp_path, a)}
     assert with_cursor
@@ -170,8 +172,6 @@ def test_sync_download_and_import(
     for path in again:
         assert_plaid_shape(path)
         doc = load(path)
-        if doc["account_id"] in with_cursor:
-            assert not doc["added"]
         assert not first_ids & {t["transaction_id"] for t in doc["added"]}
 
 
