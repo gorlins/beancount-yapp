@@ -19,16 +19,18 @@ from pathlib import Path
 from typing import Any
 from unittest.mock import MagicMock
 
-import plaid
 import pytest
 from beancount import loader
 from beancount.core import data
 from beancount.parser import printer
 from beangulp import extract
-from plaid import model_utils
-from plaid.model.investments_transactions_get_response import InvestmentsTransactionsGetResponse
-from plaid.model.transactions_get_response import TransactionsGetResponse
-from plaid.model.transactions_sync_response import TransactionsSyncResponse
+from plaid import (
+    AccountsGetResponse,
+    InvestmentsTransactionsGetResponse,
+    TransactionsGetResponse,
+    TransactionsSyncResponse,
+)
+from plaid.core.unchecked_base_model import construct_type
 
 from beancount_yapp.categories import CategoryMapper
 from beancount_yapp.cli import main
@@ -39,6 +41,8 @@ from beancount_yapp.importers import (
     PlaidInvestmentImporter,
     PlaidTransactionImporter,
 )
+
+from .conftest import pager
 
 FIXTURES = Path(__file__).parent / "fixtures" / "plaid"
 GOLDEN = FIXTURES / "expected.beancount"
@@ -67,17 +71,14 @@ def load(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text())  # type: ignore[no-any-return]
 
 
+def raw_response(path: Path) -> dict[str, Any]:
+    """The fixture without the keys ``yapp download`` adds: what Plaid sent."""
+    return {k: v for k, v in load(path).items() if k not in ADDED_KEYS}
+
+
 def as_model(path: Path) -> Any:
-    """The fixture as the plaid-python response object the API would return."""
-    raw = {k: v for k, v in load(path).items() if k not in ADDED_KEYS}
-    return model_utils.validate_and_convert_types(
-        copy.deepcopy(raw),
-        (MODELS[kind_of(path)],),
-        ["received_data"],
-        True,
-        True,
-        configuration=plaid.Configuration(),
-    )
+    """The fixture as plaid-python reads the response: unvalidated, as it does."""
+    return construct_type(type_=MODELS[kind_of(path)], object_=copy.deepcopy(raw_response(path)))
 
 
 def importers() -> list[PlaidImporter]:
@@ -101,7 +102,8 @@ def importers() -> list[PlaidImporter]:
 def test_fixture_matches_plaid_schema(path: Path) -> None:
     doc = load(path)
     assert set(ADDED_KEYS) <= doc.keys()
-    as_model(path)  # raises if the shape doesn't match plaid-python's model
+    # Raises if the shape doesn't match plaid-python's model.
+    MODELS[kind_of(path)].model_validate(raw_response(path))
 
 
 def run_extract(paths: list[str]) -> tuple[list[Any], data.Entries]:
@@ -154,15 +156,17 @@ def test_imported_entries_load_cleanly(monkeypatch: pytest.MonkeyPatch) -> None:
     assert not errors, errors
 
 
-def _accounts(*paths: Path) -> dict[str, Any]:
-    return {"accounts": [load(p)["accounts"][0] for p in paths]}
+def _accounts(*paths: Path) -> Any:
+    return construct_type(
+        type_=AccountsGetResponse, object_={"accounts": [load(p)["accounts"][0] for p in paths]}
+    )
 
 
 def test_sync_download_round_trip(client: PlaidClient, api: MagicMock, tmp_path: Path) -> None:
     """Plaid model responses -> yapp download -> files equal to the fixtures."""
     pages = sorted(FIXTURES.glob("*.sync.*.json"))
-    api.accounts_get.return_value = _accounts(pages[0])
-    api.transactions_sync.side_effect = [as_model(p) for p in pages]
+    api.accounts.get.return_value = _accounts(pages[0])
+    api.transactions.sync.side_effect = [as_model(p) for p in pages]
 
     assert main(["download", "bank", "sync", "-o", str(tmp_path)], client=client) == 0
 
@@ -173,7 +177,7 @@ def test_sync_download_round_trip(client: PlaidClient, api: MagicMock, tmp_path:
         del got_doc["response_time"], want_doc["response_time"]
         assert got_doc == want_doc
     assert latest_sync_cursor(tmp_path, CARD_ID) == load(pages[-1])["next_cursor"]
-    assert [c.args[0].cursor for c in api.transactions_sync.call_args_list] == [
+    assert [c.kwargs["cursor"] for c in api.transactions.sync.call_args_list] == [
         "",
         load(pages[0])["next_cursor"],
     ]
@@ -181,8 +185,8 @@ def test_sync_download_round_trip(client: PlaidClient, api: MagicMock, tmp_path:
 
 def test_get_download_round_trip(client: PlaidClient, api: MagicMock, tmp_path: Path) -> None:
     (page,) = FIXTURES.glob("*.transactions.*.json")
-    api.accounts_get.return_value = _accounts(page)
-    api.transactions_get.return_value = as_model(page)
+    api.accounts.get.return_value = _accounts(page)
+    api.transactions.get.return_value = pager(as_model(page))
 
     argv = ["download", "bank", "-o", str(tmp_path), "--start", "2026-01-01", "--end", "2026-01-31"]
     assert main(argv, client=client) == 0

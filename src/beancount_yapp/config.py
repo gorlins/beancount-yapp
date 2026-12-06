@@ -7,7 +7,7 @@ from collections.abc import Mapping
 from dataclasses import dataclass, field
 from pathlib import Path
 
-import plaid
+from plaid import Plaid, PlaidEnvironment
 
 from .tokens import DEFAULT_KEYRING_SERVICE
 
@@ -19,9 +19,9 @@ ENV_CLIENT_NAME = "PLAID_CLIENT_NAME"
 ENV_COUNTRY_CODES = "PLAID_COUNTRY_CODES"
 ENV_LANGUAGE = "PLAID_LANGUAGE"
 
-_HOSTS = {
-    "production": plaid.Environment.Production,
-    "sandbox": plaid.Environment.Sandbox,
+_ENVIRONMENTS = {
+    "production": PlaidEnvironment.PRODUCTION,
+    "sandbox": PlaidEnvironment.SANDBOX,
 }
 
 
@@ -57,14 +57,16 @@ class PlaidSettings:
     environment: str = "production"
 
     def __post_init__(self) -> None:
-        if self.environment.lower() not in _HOSTS:
+        if self.environment.lower() not in _ENVIRONMENTS:
+            expected = sorted(_ENVIRONMENTS)
             raise ConfigError(
-                f"Unknown Plaid environment {self.environment!r}; expected one of {sorted(_HOSTS)}"
+                f"Unknown Plaid environment {self.environment!r}; expected one of {expected}"
             )
 
     @property
     def host(self) -> str:
-        return str(_HOSTS[self.environment.lower()])
+        """The API's base URL for :attr:`environment`."""
+        return _ENVIRONMENTS[self.environment.lower()].value
 
     @classmethod
     def from_env(
@@ -99,11 +101,12 @@ class PlaidSettings:
             environment=environ.get(ENV_ENVIRONMENT, "production"),
         )
 
-    def to_configuration(self) -> plaid.Configuration:
-        """Return a ``plaid.Configuration`` for these settings."""
-        return plaid.Configuration(
-            host=self.host,
-            api_key={"clientId": self.client_id, "secret": self.secret},
+    def client(self) -> Plaid:
+        """A :class:`plaid.Plaid` client for these settings."""
+        return Plaid(
+            environment=_ENVIRONMENTS[self.environment.lower()],
+            client_id=self.client_id,
+            secret=self.secret,
         )
 
 

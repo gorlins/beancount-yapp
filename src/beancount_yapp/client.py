@@ -8,32 +8,12 @@ endpoints are fetched in full.
 from __future__ import annotations
 
 import datetime
-import json
 from collections.abc import Callable, Iterator, Sequence
 from dataclasses import dataclass, field
 from typing import Any
 
-import plaid
-from plaid.api import plaid_api
-from plaid.model.accounts_get_request import AccountsGetRequest
-from plaid.model.country_code import CountryCode
-from plaid.model.investments_transactions_get_request import InvestmentsTransactionsGetRequest
-from plaid.model.investments_transactions_get_request_options import (
-    InvestmentsTransactionsGetRequestOptions,
-)
-from plaid.model.item_get_request import ItemGetRequest
-from plaid.model.item_public_token_exchange_request import ItemPublicTokenExchangeRequest
-from plaid.model.item_remove_request import ItemRemoveRequest
-from plaid.model.link_token_create_request import LinkTokenCreateRequest
-from plaid.model.link_token_create_request_update import LinkTokenCreateRequestUpdate
-from plaid.model.link_token_create_request_user import LinkTokenCreateRequestUser
-from plaid.model.link_token_transactions import LinkTokenTransactions
-from plaid.model.personal_finance_category_version import PersonalFinanceCategoryVersion
-from plaid.model.products import Products
-from plaid.model.transactions_get_request import TransactionsGetRequest
-from plaid.model.transactions_get_request_options import TransactionsGetRequestOptions
-from plaid.model.transactions_sync_request import TransactionsSyncRequest
-from plaid.model.transactions_sync_request_options import TransactionsSyncRequestOptions
+from plaid import Plaid, PlaidError
+from plaid.core.api_error import ApiError
 
 from .config import ClientOptions, PlaidSettings
 from .tokens import KeyringTokenStore, TokenStore, require_token
@@ -47,14 +27,9 @@ PFC_VERSION = "v2"
 _SYNC_MUTATION_ERROR = "TRANSACTIONS_SYNC_MUTATION_DURING_PAGINATION"
 
 
-def plaid_error_code(exc: plaid.ApiException) -> str | None:
-    """Extract Plaid's ``error_code`` from an API exception, if present."""
-    try:
-        body = json.loads(exc.body or "")
-    except (TypeError, ValueError):
-        return None
-    code = body.get("error_code") if isinstance(body, dict) else None
-    return code if isinstance(code, str) else None
+def plaid_error_code(exc: ApiError) -> str | None:
+    """Plaid's ``error_code`` from an API error, if it carries one."""
+    return exc.body.error_code if isinstance(exc.body, PlaidError) else None
 
 
 @dataclass
@@ -73,7 +48,7 @@ class PlaidClient:
     """Plaid API client bound to a token store.
 
     Args:
-        api: A ready ``PlaidApi``. If omitted, one is built from ``settings``
+        api: A ready :class:`plaid.Plaid` client. If omitted, one is built from ``settings``
             (or from the environment, see :meth:`PlaidSettings.from_env`) on
             first use.
         settings: Plaid credentials, used only when ``api`` is omitted.
@@ -85,7 +60,7 @@ class PlaidClient:
 
     def __init__(
         self,
-        api: plaid_api.PlaidApi | None = None,
+        api: Plaid | None = None,
         *,
         settings: PlaidSettings | None = None,
         tokens: TokenStore | None = None,
@@ -120,10 +95,9 @@ class PlaidClient:
         return cls(**kwargs)
 
     @property
-    def api(self) -> plaid_api.PlaidApi:
+    def api(self) -> Plaid:
         if self._api is None:
-            settings = self._settings or PlaidSettings.from_env()
-            self._api = plaid_api.PlaidApi(plaid.ApiClient(settings.to_configuration()))
+            self._api = (self._settings or PlaidSettings.from_env()).client()
         return self._api
 
     def _token(self, profile: str) -> str:
@@ -133,13 +107,13 @@ class PlaidClient:
 
     def get_accounts(self, profile: str) -> Any:
         """Return the ``/accounts/get`` response (accounts with balances)."""
-        return self.api.accounts_get(AccountsGetRequest(access_token=self._token(profile)))
+        return self.api.accounts.get(access_token=self._token(profile))
 
     # --- Items --------------------------------------------------------------
 
     def get_item(self, profile: str) -> Any:
         """Return the ``/item/get`` response: the Item's institution, products and error."""
-        return self.api.item_get(ItemGetRequest(access_token=self._token(profile)))
+        return self.api.item.get(access_token=self._token(profile))
 
     # --- Transactions -----------------------------------------------------
 
@@ -153,23 +127,22 @@ class PlaidClient:
         pagination.
         """
         access_token = self._token(profile)
-        opts: dict[str, Any] = {
+        options: dict[str, Any] = {
             "include_personal_finance_category": True,
-            "personal_finance_category_version": PersonalFinanceCategoryVersion(PFC_VERSION),
+            "personal_finance_category_version": PFC_VERSION,
             "days_requested": self.days_requested,
         }
         if account_id:
-            opts["account_id"] = account_id
-        options = TransactionsSyncRequestOptions(**opts)
+            options["account_id"] = account_id
 
         has_more = True
         while has_more:
-            response = self.api.transactions_sync(
-                TransactionsSyncRequest(access_token=access_token, cursor=cursor, options=options)
+            response = self.api.transactions.sync(
+                access_token=access_token, cursor=cursor, options=options
             )
             yield response
-            has_more = bool(response["has_more"])
-            cursor = response["next_cursor"]
+            has_more = bool(response.has_more)
+            cursor = response.next_cursor
 
     def sync_pages(
         self,
@@ -189,7 +162,7 @@ class PlaidClient:
         for attempt in range(max_restarts + 1):
             try:
                 return list(self.iter_sync_pages(profile, cursor, account_id))
-            except plaid.ApiException as e:
+            except ApiError as e:
                 if plaid_error_code(e) == _SYNC_MUTATION_ERROR and attempt < max_restarts:
                     continue
                 raise
@@ -209,11 +182,11 @@ class PlaidClient:
         """
         result = SyncResult(next_cursor=cursor)
         for page in self.sync_pages(profile, cursor, account_id, max_restarts=max_restarts):
-            result.added.extend(page["added"])
-            result.modified.extend(page["modified"])
-            result.removed.extend(page["removed"])
-            result.accounts = list(page["accounts"])
-            result.next_cursor = page["next_cursor"]
+            result.added.extend(page.added)
+            result.modified.extend(page.modified)
+            result.removed.extend(page.removed)
+            result.accounts = list(page.accounts)
+            result.next_cursor = page.next_cursor
         return result
 
     def iter_transaction_pages(
@@ -227,23 +200,22 @@ class PlaidClient:
         access_token = self._token(profile)
 
         def request(offset: int) -> Any:
-            opts: dict[str, Any] = {
+            options: dict[str, Any] = {
                 "count": PAGE_SIZE,
                 "offset": offset,
                 "include_personal_finance_category": True,
-                "personal_finance_category_version": PersonalFinanceCategoryVersion(PFC_VERSION),
+                "personal_finance_category_version": PFC_VERSION,
                 "days_requested": self.days_requested,
             }
             if account_ids:
-                opts["account_ids"] = list(account_ids)
-            return self.api.transactions_get(
-                TransactionsGetRequest(
-                    access_token=access_token,
-                    start_date=start_date,
-                    end_date=end_date,
-                    options=TransactionsGetRequestOptions(**opts),
-                )
-            )
+                options["account_ids"] = list(account_ids)
+            # A pager; this reads only the page it requested.
+            return self.api.transactions.get(
+                access_token=access_token,
+                start_date=start_date,
+                end_date=end_date,
+                options=options,
+            ).response
 
         return _iter_pages(request, "transactions", "total_transactions")
 
@@ -258,17 +230,15 @@ class PlaidClient:
         access_token = self._token(profile)
 
         def request(offset: int) -> Any:
-            opts: dict[str, Any] = {"count": PAGE_SIZE, "offset": offset}
+            options: dict[str, Any] = {"count": PAGE_SIZE, "offset": offset}
             if account_ids:
-                opts["account_ids"] = list(account_ids)
-            return self.api.investments_transactions_get(
-                InvestmentsTransactionsGetRequest(
-                    access_token=access_token,
-                    start_date=start_date,
-                    end_date=end_date,
-                    options=InvestmentsTransactionsGetRequestOptions(**opts),
-                )
-            )
+                options["account_ids"] = list(account_ids)
+            return self.api.investments.get_transactions(
+                access_token=access_token,
+                start_date=start_date,
+                end_date=end_date,
+                options=options,
+            ).response
 
         return _iter_pages(request, "investment_transactions", "total_investment_transactions")
 
@@ -326,30 +296,27 @@ class PlaidClient:
         """
         kwargs: dict[str, Any] = {
             "client_name": self.client_name,
-            "country_codes": [CountryCode(c) for c in self.country_codes],
+            "country_codes": list(self.country_codes),
             "language": self.language,
-            "user": LinkTokenCreateRequestUser(client_user_id=self.client_user_id),
+            "user": {"client_user_id": self.client_user_id},
         }
         if update_profile:
             kwargs["access_token"] = self._token(update_profile)
             if account_selection:
-                kwargs["update"] = LinkTokenCreateRequestUpdate(account_selection_enabled=True)
+                kwargs["update"] = {"account_selection_enabled": True}
         else:
-            kwargs["products"] = [Products(p) for p in products]
+            kwargs["products"] = list(products)
             if "transactions" in products:
-                kwargs["transactions"] = LinkTokenTransactions(days_requested=self.days_requested)
-        response = self.api.link_token_create(LinkTokenCreateRequest(**kwargs))
-        return str(response["link_token"])
+                kwargs["transactions"] = {"days_requested": self.days_requested}
+        return str(self.api.link.create_token(**kwargs).link_token)
 
     def exchange_public_token(self, profile: str, public_token: str) -> str:
         """Exchange a Link ``public_token`` and store the access token under ``profile``.
 
         Returns the new access token.
         """
-        response = self.api.item_public_token_exchange(
-            ItemPublicTokenExchangeRequest(public_token=public_token)
-        )
-        access_token = str(response["access_token"])
+        response = self.api.item.exchange_public_token(public_token=public_token)
+        access_token = str(response.access_token)
         self.tokens.set(profile, access_token)
         return access_token
 
@@ -358,7 +325,7 @@ class PlaidClient:
 
         The stored access token is deleted afterwards unless ``forget_token`` is false.
         """
-        response = self.api.item_remove(ItemRemoveRequest(access_token=self._token(profile)))
+        response = self.api.item.remove(access_token=self._token(profile))
         if forget_token:
             self.tokens.delete(profile)
         return response
@@ -369,18 +336,17 @@ def _iter_pages(request: Callable[[int], Any], items_field: str, total_field: st
     seen = 0
     while True:
         response = request(seen)
-        count = len(response[items_field])
+        count = len(getattr(response, items_field))
         seen += count
         yield response
-        if not count or seen >= response[total_field]:
+        if not count or seen >= getattr(response, total_field):
             return
 
 
 def _merge_pages(pages: Iterator[Any], items_field: str) -> Any:
-    """Return the last page with ``items_field`` holding every page's items."""
+    """The last page, copied with ``items_field`` holding every page's items."""
     items: list[Any] = []
     response: Any = None
     for response in pages:
-        items.extend(response[items_field])
-    response[items_field] = items
-    return response
+        items.extend(getattr(response, items_field))
+    return response.model_copy(update={items_field: items})

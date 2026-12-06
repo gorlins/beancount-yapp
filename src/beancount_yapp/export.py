@@ -21,6 +21,7 @@ from dataclasses import fields, is_dataclass
 from pathlib import Path
 from typing import Any
 
+import pydantic
 from slugify import slugify
 
 #: ``/transactions/get``, ``/transactions/sync`` and ``/investments/transactions/get``.
@@ -31,9 +32,13 @@ ACCOUNT_ID_CHARS = 8
 
 
 def to_plain(obj: Any) -> Any:
-    """Convert a Plaid model, dataclass or mapping to JSON-compatible data."""
-    if hasattr(obj, "to_dict"):
-        obj = obj.to_dict()
+    """Convert a Plaid model, dataclass or mapping to JSON-compatible data.
+
+    A Plaid model keeps only the fields it was given, under their API names, so
+    a response converts back to the JSON Plaid sent.
+    """
+    if isinstance(obj, pydantic.BaseModel):
+        obj = obj.model_dump(by_alias=True, exclude_unset=True)
     elif is_dataclass(obj) and not isinstance(obj, type):
         obj = {f.name: getattr(obj, f.name) for f in fields(obj)}
     if isinstance(obj, Mapping):

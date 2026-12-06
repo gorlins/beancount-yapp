@@ -1,6 +1,5 @@
 import sys
 
-import plaid
 import pytest
 
 from beancount_yapp.client import PlaidClient
@@ -11,16 +10,18 @@ from beancount_yapp.tokens import KeyringTokenStore
 def test_from_env_defaults_to_production() -> None:
     s = PlaidSettings.from_env({"PLAID_CLIENT_ID": "id", "PLAID_SECRET": "sec"})
     assert s.environment == "production"
-    assert s.host == plaid.Environment.Production
-    conf = s.to_configuration()
-    assert conf.api_key == {"clientId": "id", "secret": "sec"}
+    assert s.host == "https://production.plaid.com"
+    headers = s.client()._client_wrapper.get_headers()
+    assert headers["PLAID-CLIENT-ID"] == "id"
+    assert headers["PLAID-SECRET"] == "sec"
 
 
 def test_from_env_sandbox_case_insensitive() -> None:
     s = PlaidSettings.from_env(
         {"PLAID_CLIENT_ID": "id", "PLAID_SECRET": "sec", "PLAID_ENV": "Sandbox"}
     )
-    assert s.host == plaid.Environment.Sandbox
+    assert s.host == "https://sandbox.plaid.com"
+    assert s.client()._client_wrapper.get_base_url() == s.host
 
 
 def test_missing_settings() -> None:

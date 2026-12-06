@@ -12,17 +12,18 @@ as soon as it opens.
 
 from __future__ import annotations
 
-import json
 import os
 import socket
 import sys
 import threading
 from pathlib import Path
-from typing import Any
+from types import SimpleNamespace
 from unittest.mock import MagicMock
 
-import plaid
 from fava.application import create_app
+from plaid import AccountsGetResponse, ItemGetResponse, PlaidError
+from plaid.core.unchecked_base_model import construct_type
+from plaid.errors import BadRequestError
 from playwright.sync_api import Page, sync_playwright
 from werkzeug.serving import make_server
 
@@ -54,51 +55,53 @@ window.Plaid = {create(opts) { return {
 """
 
 
-def plaid_error(code: str, message: str) -> plaid.ApiException:
-    error = plaid.ApiException(status=400)
-    error.body = json.dumps({"error_code": code, "error_message": message})
-    return error
+def plaid_error(code: str, message: str) -> BadRequestError:
+    return BadRequestError(
+        body=PlaidError(error_type="ITEM_ERROR", error_code=code, error_message=message)
+    )
 
 
-def item_get(request: Any) -> dict[str, Any]:
-    broken = request.access_token == "access-broker"
+def item_get(access_token: str) -> ItemGetResponse:
+    broken = access_token == "access-broker"
     error = {
         "error_code": "ITEM_LOGIN_REQUIRED",
         "error_message": "the login details of this item have changed",
     }
-    return {
-        "item": {
-            "item_id": "item-example",
-            "institution_name": INSTITUTIONS[request.access_token],
-            "error": error if broken else None,
+    return construct_type(
+        type_=ItemGetResponse,
+        object_={
+            "item": {
+                "item_id": "item-example",
+                "institution_name": INSTITUTIONS[access_token],
+                "error": error if broken else None,
+            },
+            "status": {"transactions": {"last_successful_update": "2026-12-06T14:02:11Z"}},
         },
-        "status": {"transactions": {"last_successful_update": "2026-12-06T14:02:11Z"}},
-    }
+    )
 
 
-def accounts_get(request: Any) -> dict[str, Any]:
-    if request.access_token not in ACCOUNTS:
+def accounts_get(access_token: str) -> AccountsGetResponse:
+    if access_token not in ACCOUNTS:
         raise plaid_error("ITEM_LOGIN_REQUIRED", "the login details of this item have changed")
-    return {
-        "accounts": [
-            {
-                "account_id": account_id,
-                "name": name,
-                "mask": mask,
-                "type": type_,
-                "subtype": subtype,
-                "balances": {"current": balance, "iso_currency_code": "USD"},
-            }
-            for name, mask, type_, subtype, balance, account_id in ACCOUNTS[request.access_token]
-        ]
-    }
+    accounts = [
+        {
+            "account_id": account_id,
+            "name": name,
+            "mask": mask,
+            "type": type_,
+            "subtype": subtype,
+            "balances": {"current": balance, "iso_currency_code": "USD"},
+        }
+        for name, mask, type_, subtype, balance, account_id in ACCOUNTS[access_token]
+    ]
+    return construct_type(type_=AccountsGetResponse, object_={"accounts": accounts})
 
 
 def mock_client() -> PlaidClient:
-    api = MagicMock(name="PlaidApi")
-    api.item_get.side_effect = item_get
-    api.accounts_get.side_effect = accounts_get
-    api.link_token_create.return_value = {"link_token": "link-sandbox-example"}
+    api = MagicMock(name="Plaid")
+    api.item.get.side_effect = item_get
+    api.accounts.get.side_effect = accounts_get
+    api.link.create_token.return_value = SimpleNamespace(link_token="link-sandbox-example")
     tokens = MemoryTokenStore({"my-bank": "access-bank", "my-broker": "access-broker"})
     return PlaidClient(api, tokens=tokens)
 

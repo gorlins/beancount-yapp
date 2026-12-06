@@ -20,7 +20,7 @@ dependencies = [
     "beancount>=3.0",
     "beangulp>=0.2",
     "keyring>=25.7.0",
-    "plaid-python>=47",
+    "plaid-python>=48",
     "python-slugify>=9.2.0",
 ]
 

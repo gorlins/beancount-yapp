@@ -89,8 +89,10 @@ sandbox tests with the secrets of the `plaid-sandbox` GitHub environment.
 - Never commit secrets, Plaid tokens, or real financial data.
 - Library code must not prompt or print; interactive behavior (getpass,
   confirmations) lives in `cli.py`. Plaid calls go through `PlaidClient`, which
-  takes an injectable `PlaidApi` and `TokenStore` so tests can use
-  `MagicMock`/`MemoryTokenStore` (see `tests/conftest.py`).
+  takes an injectable `plaid.Plaid` client and `TokenStore` so tests can use
+  `MagicMock`/`MemoryTokenStore` (see `tests/conftest.py`, which also builds
+  plaid-python errors and pagers). Build test responses with
+  `construct_type(type_=..., object_=...)`, the way the SDK parses them.
 - Downloaded files are (nearly) raw Plaid JSON responses: one file per Plaid
   account and per response page, named
   `<YYYY-MM-DDTHHMMSSZ>.<account label>.<kind>.<page>.json` (`kind`:
