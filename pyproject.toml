@@ -25,7 +25,7 @@ dependencies = [
 ]
 
 [project.scripts]
-yapp = "beancount_yapp.cli:main"
+bean-yapp = "beancount_yapp.cli:main"
 
 [project.optional-dependencies]
 fava = ["fava>=1.26"]
