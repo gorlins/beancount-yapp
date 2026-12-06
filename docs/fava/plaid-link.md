@@ -40,3 +40,11 @@ are stored again; to show them anyway, list them in the extension's only setting
 ```beancount
 2026-01-01 custom "fava-extension" "beancount_yapp.fava" "{'profiles': ['my-bank']}"
 ```
+
+## Troubleshooting
+
+`Importing module "beancount_yapp.fava" failed. Error: "No module named
+'plaid.model'"` means Python found another module named `plaid` before
+plaid-python. Fava puts the ledger's directory first on Python's path while it
+loads extensions, so a `plaid.py` or `plaid/` package next to the ledger (for
+example, older Plaid scripts) hides plaid-python. Rename it, then restart Fava.
