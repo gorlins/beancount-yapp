@@ -281,23 +281,17 @@ def test_get_not_allowed_for_changes(web: FlaskClient) -> None:
     assert web.get(f"{BASE}/exchange").status_code == 404
 
 
-def test_settings_from_config(tmp_path: Path) -> None:
-    settings = LinkSettings.from_config(
-        {"profiles": ["a"], "dotenv": ".env", "country_codes": ["US", "CA"]}, tmp_path
-    )
-    assert settings.profiles == ("a",)
-    assert settings.dotenv == tmp_path / ".env"
-    assert settings.country_codes == ("US", "CA")
-    assert LinkSettings.from_config(None, tmp_path) == LinkSettings()
+def test_settings_from_config() -> None:
+    assert LinkSettings.from_config({"profiles": ["a"]}).profiles == ("a",)
+    assert LinkSettings.from_config(None) == LinkSettings()
 
 
 @pytest.mark.parametrize(
-    "config",
-    [[], {"nope": 1}, {"profiles": "a"}, {"profiles": [1]}, {"dotenv": 1}, {"language": 1}],
+    "config", [[], {"nope": 1}, {"dotenv": ".env"}, {"profiles": "a"}, {"profiles": [1]}]
 )
-def test_settings_reject_bad_config(tmp_path: Path, config: object) -> None:
+def test_settings_reject_bad_config(config: object) -> None:
     with pytest.raises(ValueError):
-        LinkSettings.from_config(config, tmp_path)
+        LinkSettings.from_config(config)
 
 
 def test_bad_config_is_a_ledger_error(tmp_path: Path) -> None:
@@ -307,17 +301,9 @@ def test_bad_config_is_a_ledger_error(tmp_path: Path) -> None:
     assert any("nope" in str(e.message) for e in ledger.extensions.errors)
 
 
-def test_client_from_settings(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
-    for var in ("PLAID_CLIENT_ID", "PLAID_SECRET", "PLAID_ENV"):
-        # Set, then unset, so that monkeypatch also undoes what the .env file sets.
-        monkeypatch.setenv(var, "")
-        monkeypatch.delenv(var)
-    (tmp_path / "plaid.env").write_text("PLAID_CLIENT_ID=id\nPLAID_SECRET=s\nPLAID_ENV=sandbox\n")
-    app = make_app(
-        tmp_path, "{'dotenv': 'plaid.env', 'keyring_service': 'svc', 'client_name': 'Me'}"
-    )
-    client = extension(app).client
+def test_client_from_environment(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PLAID_KEYRING_SERVICE", "svc")
+    monkeypatch.setenv("PLAID_CLIENT_NAME", "Me")
+    client = extension(make_app(tmp_path)).client
     assert client.client_name == "Me"
     assert client.tokens.service == "svc"  # type: ignore[attr-defined]
-    assert client._settings is not None
-    assert client._settings.environment == "sandbox"

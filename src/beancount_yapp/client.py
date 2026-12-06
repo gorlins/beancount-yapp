@@ -35,7 +35,7 @@ from plaid.model.transactions_get_request_options import TransactionsGetRequestO
 from plaid.model.transactions_sync_request import TransactionsSyncRequest
 from plaid.model.transactions_sync_request_options import TransactionsSyncRequestOptions
 
-from .config import PlaidSettings
+from .config import ClientOptions, PlaidSettings
 from .tokens import KeyringTokenStore, TokenStore, require_token
 
 #: Maximum history Plaid will backfill for transactions.
@@ -103,6 +103,21 @@ class PlaidClient:
         self.country_codes = tuple(country_codes)
         self.language = language
         self.days_requested = days_requested
+
+    @classmethod
+    def from_env(cls, **kwargs: Any) -> PlaidClient:
+        """A client configured from the environment (and ``.env``, see :mod:`.config`).
+
+        Options come from :meth:`ClientOptions.from_env`; credentials are read
+        from the environment on first use, so commands that only touch stored
+        tokens work without them. Keyword arguments are passed to the constructor.
+        """
+        options = ClientOptions.from_env()
+        kwargs.setdefault("tokens", KeyringTokenStore(options.keyring_service))
+        kwargs.setdefault("client_name", options.client_name)
+        kwargs.setdefault("country_codes", options.country_codes)
+        kwargs.setdefault("language", options.language)
+        return cls(**kwargs)
 
     @property
     def api(self) -> plaid_api.PlaidApi:

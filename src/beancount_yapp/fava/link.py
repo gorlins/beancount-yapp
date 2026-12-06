@@ -4,16 +4,13 @@ Enable it in the ledger::
 
     2026-01-01 custom "fava-extension" "beancount_yapp.fava"
 
-An optional second argument is a Python dict of settings, all optional::
+An optional second argument is a Python dict of settings::
 
-    2026-01-01 custom "fava-extension" "beancount_yapp.fava" "{
-      'profiles': ['my-bank'],     # also list these profiles
-      'dotenv': '.env',            # .env with Plaid credentials, relative to the ledger
-      'keyring_service': 'plaid',  # keyring service holding the access tokens
-      'client_name': 'beancount',  # name shown in Plaid Link
-      'country_codes': ['US'],
-      'language': 'en',
-    }"
+    2026-01-01 custom "fava-extension" "beancount_yapp.fava" "{'profiles': ['my-bank']}"
+
+``profiles`` lists profiles to show even if the keyring's profile index doesn't
+have them. Everything else comes from the environment of the Fava process, as
+for the ``yapp`` command (see :mod:`beancount_yapp.config`).
 
 The page lists every profile in the keyring (and in ``profiles``) with its
 institution, accounts and connection status, and opens Plaid Link to add a new
@@ -29,7 +26,6 @@ from collections.abc import Callable, Iterable
 from dataclasses import dataclass, fields
 from functools import cached_property, wraps
 from http import HTTPStatus
-from pathlib import Path
 from typing import TYPE_CHECKING, Any
 
 import plaid
@@ -40,7 +36,7 @@ from plaid.model.products import Products
 from ..client import PlaidClient
 from ..config import ConfigError, PlaidSettings
 from ..export import to_plain
-from ..tokens import DEFAULT_KEYRING_SERVICE, PROFILE_INDEX, KeyringTokenStore, TokenNotFoundError
+from ..tokens import PROFILE_INDEX, TokenNotFoundError
 
 if TYPE_CHECKING:  # pragma: no cover
     from fava.core import FavaLedger
@@ -126,43 +122,23 @@ class LinkSettings:
     """Settings from the extension's config dict; see the module docstring."""
 
     profiles: tuple[str, ...] = ()
-    dotenv: Path | None = None
-    keyring_service: str = DEFAULT_KEYRING_SERVICE
-    client_name: str = "beancount-yapp"
-    country_codes: tuple[str, ...] = ("US",)
-    language: str = "en"
 
     @classmethod
-    def from_config(cls, config: object, base_dir: Path) -> LinkSettings:
+    def from_config(cls, config: object) -> LinkSettings:
         if config is None:
             return cls()
         if not isinstance(config, dict):
             raise ValueError("the config must be a dict")
-        known = {f.name for f in fields(cls)}
-        unknown = sorted(set(config) - known)
+        unknown = sorted(set(config) - {f.name for f in fields(cls)})
         if unknown:
-            raise ValueError(f"unknown settings {unknown}; expected some of {sorted(known)}")
-        values: dict[str, Any] = dict(config)
-        for key in ("profiles", "country_codes"):
-            if key in values:
-                values[key] = _strings(key, values[key])
-        for key in ("keyring_service", "client_name", "language"):
-            if key in values and not isinstance(values[key], str):
-                raise ValueError(f"{key!r} must be a string")
-        if "dotenv" in values:
-            if not isinstance(values["dotenv"], str):
-                raise ValueError("'dotenv' must be a path")
-            values["dotenv"] = base_dir / Path(values["dotenv"]).expanduser()
-        return cls(**values)
-
-
-def _strings(key: str, value: object) -> tuple[str, ...]:
-    if isinstance(value, str) or not isinstance(value, Iterable):
-        raise ValueError(f"{key!r} must be a list of strings")
-    items = tuple(value)
-    if not all(isinstance(v, str) for v in items):
-        raise ValueError(f"{key!r} must be a list of strings")
-    return items
+            raise ValueError(f"unknown settings {unknown}; expected 'profiles'")
+        profiles = config.get("profiles", ())
+        if isinstance(profiles, str) or not isinstance(profiles, Iterable):
+            raise ValueError("'profiles' must be a list of strings")
+        names = tuple(profiles)
+        if not all(isinstance(p, str) for p in names):
+            raise ValueError("'profiles' must be a list of strings")
+        return cls(profiles=names)
 
 
 def check_profile(name: object) -> str:
@@ -224,26 +200,14 @@ class PlaidLink(FavaExtensionBase):
     def __init__(self, ledger: FavaLedger, config: str | None = None) -> None:
         super().__init__(ledger, config)
         try:
-            self.settings = LinkSettings.from_config(
-                self.config, Path(ledger.beancount_file_path).parent
-            )
+            self.settings = LinkSettings.from_config(self.config)
         except (TypeError, ValueError) as e:
             raise ExtensionConfigError(SyntaxError(str(e)), config or "") from e
 
-    def plaid_settings(self) -> PlaidSettings:
-        """Plaid credentials from the environment (and the configured ``.env``)."""
-        return PlaidSettings.from_env(dotenv_path=self.settings.dotenv)
-
     @cached_property
     def client(self) -> PlaidClient:
-        """The Plaid client, created on first use."""
-        return PlaidClient(
-            settings=self.plaid_settings(),
-            tokens=KeyringTokenStore(self.settings.keyring_service),
-            client_name=self.settings.client_name,
-            country_codes=self.settings.country_codes,
-            language=self.settings.language,
-        )
+        """The Plaid client, configured from the environment on first use."""
+        return PlaidClient.from_env()
 
     def _body(self) -> JSON:
         body = request.get_json(silent=True)
@@ -262,7 +226,7 @@ class PlaidLink(FavaExtensionBase):
     def profiles(self) -> JSON:
         """The profiles to show, and the Plaid environment (or why it's not configured)."""
         try:
-            environment: str | None = self.plaid_settings().environment
+            environment: str | None = PlaidSettings.from_env().environment
             config_error = None
         except ConfigError as e:
             environment, config_error = None, str(e)

@@ -20,7 +20,7 @@ It is **not published to PyPI**; users install it directly from GitHub with
 
 ```
 src/beancount_yapp/   package source (src layout)
-  config.py           PlaidSettings: credentials from env / .env
+  config.py           PlaidSettings (credentials) and ClientOptions from env / .env
   tokens.py           TokenStore protocol; keyring and in-memory stores
   client.py           PlaidClient: accounts, transactions (sync/get), Link, Items
   cli.py              `yapp` console script

@@ -179,7 +179,7 @@ def main(argv: Sequence[str] | None = None, client: PlaidClient | None = None) -
     if getattr(args, "products", None) is None:
         args.products = ["transactions"]
     try:
-        return int(args.func(client or PlaidClient(), args))
+        return int(args.func(client or PlaidClient.from_env(), args))
     except TokenNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

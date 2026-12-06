@@ -32,11 +32,21 @@ needs the `dotenv` extra). Access
 tokens are kept in the system keyring under a *profile* name per linked
 institution.
 
+These optional variables apply to both the `yapp` command and the Fava
+extension:
+
+| Variable                | Default          | Meaning                                         |
+|-------------------------|------------------|-------------------------------------------------|
+| `PLAID_KEYRING_SERVICE` | `plaid`          | keyring service holding the access tokens       |
+| `PLAID_CLIENT_NAME`     | `beancount-yapp` | name Plaid Link shows                           |
+| `PLAID_COUNTRY_CODES`   | `US`             | comma-separated countries of Link's institutions |
+| `PLAID_LANGUAGE`        | `en`             | Plaid Link's language                           |
+
 ```python
 import datetime
 from beancount_yapp.client import PlaidClient
 
-client = PlaidClient()
+client = PlaidClient.from_env()  # options from the environment; or PlaidClient(...)
 accounts = client.get_accounts("my-bank")
 result = client.sync_transactions("my-bank", cursor=saved_cursor)  # added/modified/removed
 txns = client.get_transactions("my-bank", datetime.date(2026, 1, 1), datetime.date(2026, 1, 31))

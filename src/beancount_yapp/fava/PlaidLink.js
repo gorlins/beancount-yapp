@@ -93,6 +93,7 @@ function page(ctx) {
   const items = /** @type {HTMLElement} */ (root.querySelector("#yapp-items"));
   const message = /** @type {HTMLElement} */ (root.querySelector("#yapp-message"));
   const environment = /** @type {HTMLElement} */ (root.querySelector("#yapp-environment"));
+  const configError = /** @type {HTMLElement} */ (root.querySelector("#yapp-config-error"));
   const saveForm = /** @type {HTMLFormElement} */ (root.querySelector("#yapp-save"));
   /** @type {string | null} */
   let publicToken = null;
@@ -264,13 +265,14 @@ function page(ctx) {
   async function refreshAll() {
     try {
       const res = check(await ctx.api.get("profiles", {}));
-      if (res.config_error) {
-        environment.className = "yapp-error";
-        environment.textContent = `Plaid is not configured: ${res.config_error}`;
-      } else {
-        environment.className = "";
-        environment.textContent = `Plaid environment: ${res.environment}.`;
-      }
+      configError.hidden = !res.config_error;
+      configError.textContent = res.config_error
+        ? `Plaid is not configured: ${res.config_error}`
+        : "";
+      environment.hidden = !res.environment;
+      environment.textContent = res.environment ?? "";
+      environment.title = `Plaid environment: ${res.environment}`;
+      environment.classList.toggle("yapp-sandbox", res.environment !== "production");
       items.replaceChildren();
       if (!res.profiles.length) {
         items.append(el("p", "No linked institutions yet.", { class: "yapp-empty" }));

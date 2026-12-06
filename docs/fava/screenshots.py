@@ -119,7 +119,7 @@ def save(page: Page, name: str, margin: int = 24) -> None:
 
 
 def main() -> None:
-    os.environ.update(PLAID_CLIENT_ID="example", PLAID_SECRET="example", PLAID_ENV="sandbox")
+    os.environ.update(PLAID_CLIENT_ID="example", PLAID_SECRET="example", PLAID_ENV="production")
     app = create_app([LEDGER], load=True)
     extension = app.config["LEDGERS"]["example"].extensions.get_extension("PlaidLink")
     if not isinstance(extension, PlaidLink):

@@ -1,6 +1,6 @@
 <div class="yapp-plaid">
-  <h2>Plaid</h2>
-  <p id="yapp-environment"></p>
+  <h2>Plaid <span id="yapp-environment" class="yapp-pill" hidden></span></h2>
+  <p id="yapp-config-error" class="yapp-error" hidden></p>
 
   <h3>Link a new institution</h3>
   <p>
@@ -39,4 +39,15 @@
   .yapp-plaid .yapp-ok { color: var(--budget-positive, #080); }
   .yapp-plaid .yapp-actions button { margin-right: 0.5em; }
   .yapp-plaid code { user-select: all; }
+  .yapp-plaid .yapp-pill {
+    margin-left: 0.5em;
+    padding: 0.1em 0.6em;
+    border-radius: 1em;
+    font-size: 0.6em;
+    font-weight: normal;
+    vertical-align: middle;
+    color: var(--text-color-lighter, #666);
+    border: 1px solid currentcolor;
+  }
+  .yapp-plaid .yapp-pill.yapp-sandbox { color: var(--warning, #b60); }
 </style>
