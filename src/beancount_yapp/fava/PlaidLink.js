@@ -74,6 +74,14 @@ function suggestProfile(name) {
 /** @param {any} balances */
 function formatBalance(balances) {
   if (!balances || balances.current == null) return "";
+  if (balances.iso_currency_code) {
+    try {
+      const style = { style: "currency", currency: balances.iso_currency_code };
+      return new Intl.NumberFormat(undefined, style).format(balances.current);
+    } catch {
+      // An unknown currency code: fall through to the plain form.
+    }
+  }
   const currency = balances.iso_currency_code || balances.unofficial_currency_code || "";
   return `${balances.current} ${currency}`.trim();
 }

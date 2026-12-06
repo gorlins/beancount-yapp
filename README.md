@@ -56,38 +56,19 @@ yapp remove my-bank          # irreversible; asks for confirmation
 ### Linking institutions in Fava
 
 With the `fava` extra, the `beancount_yapp.fava` extension adds a **Plaid** page
-to [Fava](https://beancount.github.io/fava/):
+to [Fava](https://beancount.github.io/fava/) that lists every linked profile
+with its accounts and connection status, links new banks and brokerages through
+Plaid Link with the access token stored straight in the keyring, and updates or
+removes existing connections:
 
 ```beancount
 2026-01-01 custom "fava-extension" "beancount_yapp.fava"
 ```
 
-The page lists every linked profile with its institution, accounts (with the
-account ids the importers need), balances and connection status. *Link a bank*
-and *Link a brokerage* open Plaid Link for a new Item (`transactions` or
-`investments`); afterwards you name the profile and Fava exchanges the public
-token and stores the access token in the keyring, with no copying. Each profile
-also has *Update* (Link's update mode, to reconnect when a login expires),
-*Add or remove accounts*, and *Remove* (removes the Item from Plaid and deletes
-its token). Plaid credentials come from the environment of the `fava` process
-as above. Fava's `--read-only` mode disables everything but the listing.
+![Plaid page in Fava](docs/fava/images/plaid-link.png)
 
-Settings go in an optional dict, all keys optional:
-
-```beancount
-2026-01-01 custom "fava-extension" "beancount_yapp.fava" "{
-  'profiles': ['my-bank'],     # also show these profiles
-  'dotenv': '.env',            # credentials file, relative to the ledger
-  'keyring_service': 'plaid',  # where access tokens are kept
-  'client_name': 'beancount',  # name shown in Plaid Link
-  'country_codes': ['US'],
-  'language': 'en',
-}"
-```
-
-The keyring can't list its entries, so yapp keeps an index of profile names
-next to the tokens. Tokens stored with an older version aren't in it until they
-are stored again; list them under `profiles` to show them anyway.
+See [`docs/fava/plaid-link.md`](docs/fava/plaid-link.md) for how to use it and
+its settings.
 
 ### Downloading and importing
 
@@ -199,6 +180,7 @@ uv sync --all-extras
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src
+make screenshots   # regenerate docs/fava/images (see docs/fava/screenshots.py)
 ```
 
 ### Versioning
