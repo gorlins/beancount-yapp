@@ -72,7 +72,7 @@ def load(path: Path) -> dict[str, Any]:
 
 
 def raw_response(path: Path) -> dict[str, Any]:
-    """The fixture without the keys ``yapp download`` adds: what Plaid sent."""
+    """The fixture without the keys ``bean-yapp download`` adds: what Plaid sent."""
     return {k: v for k, v in load(path).items() if k not in ADDED_KEYS}
 
 
