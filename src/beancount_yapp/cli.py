@@ -1,4 +1,4 @@
-"""``yapp`` command line: manage stored tokens and Plaid Items."""
+"""``bean-yapp`` command line: manage stored tokens and Plaid Items."""
 
 from __future__ import annotations
 
@@ -104,7 +104,7 @@ def _cmd_remove(client: PlaidClient, args: argparse.Namespace) -> int:
 
 
 def build_parser() -> argparse.ArgumentParser:
-    parser = argparse.ArgumentParser(prog="yapp", description=__doc__)
+    parser = argparse.ArgumentParser(prog="bean-yapp", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
 
     p = sub.add_parser("set-token", help="store an access token for a profile")
@@ -161,7 +161,7 @@ def build_parser() -> argparse.ArgumentParser:
         "--account",
         action="append",
         metavar="ACCOUNT_ID",
-        help="only this Plaid account id (repeatable; see `yapp accounts`)",
+        help="only this Plaid account id (repeatable; see `bean-yapp accounts`)",
     )
     p.add_argument("--cursor", help="sync: start from this cursor ('' = full history)")
     p.set_defaults(func=_cmd_download)

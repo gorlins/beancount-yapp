@@ -1,4 +1,4 @@
-"""End-to-end tests against the Plaid sandbox: download with ``yapp``, then import.
+"""End-to-end tests against the Plaid sandbox: download with ``bean-yapp``, then import.
 
 See ``conftest.py`` for how to run them.
 """

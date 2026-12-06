@@ -1,6 +1,6 @@
 """Tests against static, synthetic Plaid JSON fixtures in ``tests/fixtures/plaid``.
 
-The fixtures are invented data in the exact shape ``yapp download`` writes:
+The fixtures are invented data in the exact shape ``bean-yapp download`` writes:
 raw Plaid responses (validated against plaid-python's response models) plus
 ``response_time`` and ``account_id``.
 
@@ -163,7 +163,7 @@ def _accounts(*paths: Path) -> Any:
 
 
 def test_sync_download_round_trip(client: PlaidClient, api: MagicMock, tmp_path: Path) -> None:
-    """Plaid model responses -> yapp download -> files equal to the fixtures."""
+    """Plaid model responses -> bean-yapp download -> files equal to the fixtures."""
     pages = sorted(FIXTURES.glob("*.sync.*.json"))
     api.accounts.get.return_value = _accounts(pages[0])
     api.transactions.sync.side_effect = [as_model(p) for p in pages]
