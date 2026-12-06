@@ -26,7 +26,8 @@ src/beancount_yapp/   package source (src layout)
   cli.py              `yapp` console script
   export.py           save raw Plaid responses as JSON (`yapp download`)
   categories.py       CategoryMapper: personal finance category -> account
-  fava/               fava extensions
+  fava/               fava extensions: link.py (PlaidLink: endpoints), PlaidLink.js
+                      (page script), templates/PlaidLink.html
   importers/          beangulp importers: base.py (PlaidImporter base class),
                       transactions.py (PlaidTransactionImporter: get + sync),
                       investments.py (PlaidInvestmentImporter)

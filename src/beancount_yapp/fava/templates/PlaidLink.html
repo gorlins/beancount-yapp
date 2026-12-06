@@ -1,0 +1,42 @@
+<div class="yapp-plaid">
+  <h2>Plaid</h2>
+  <p id="yapp-environment"></p>
+
+  <h3>Link a new institution</h3>
+  <p>
+    <button type="button" data-yapp-link="transactions">Link a bank</button>
+    <button type="button" data-yapp-link="investments">Link a brokerage</button>
+  </p>
+  <form id="yapp-save" hidden>
+    <p>
+      Linked <strong data-yapp-institution></strong>:
+      <span data-yapp-accounts></span>.
+      Save its access token in the keyring as:
+    </p>
+    <p>
+      <label>
+        Profile
+        <input name="profile" required pattern="[A-Za-z0-9][A-Za-z0-9._\-]{0,63}" autocomplete="off">
+      </label>
+      <button type="submit">Save</button>
+      <button type="button" data-yapp-cancel>Discard</button>
+    </p>
+  </form>
+  <p id="yapp-message" role="status"></p>
+
+  <h3>Linked institutions</h3>
+  <p>
+    Profiles with an access token in the keyring (plus any listed in the extension's
+    <code>profiles</code> setting). Use the account ids with the importers.
+  </p>
+  <div id="yapp-items"><p>Loading…</p></div>
+</div>
+
+<style>
+  .yapp-plaid section { margin-bottom: 1.5em; }
+  .yapp-plaid h4 { margin-bottom: 0.25em; }
+  .yapp-plaid .yapp-error { color: var(--error, #c00); }
+  .yapp-plaid .yapp-ok { color: var(--budget-positive, #080); }
+  .yapp-plaid .yapp-actions button { margin-right: 0.5em; }
+  .yapp-plaid code { user-select: all; }
+</style>

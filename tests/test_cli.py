@@ -40,3 +40,11 @@ def test_link_token_default_product(
 def test_missing_profile_is_error(client: PlaidClient, capsys: pytest.CaptureFixture[str]) -> None:
     assert main(["accounts", "nope"], client=client) == 1
     assert "nope" in capsys.readouterr().err
+
+
+def test_profiles(
+    client: PlaidClient, tokens: MemoryTokenStore, capsys: pytest.CaptureFixture[str]
+) -> None:
+    tokens.set("broker", "tok")
+    assert main(["profiles"], client=client) == 0
+    assert capsys.readouterr().out == "bank\nbroker\n"
