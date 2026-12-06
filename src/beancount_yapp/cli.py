@@ -25,6 +25,12 @@ def _cmd_set_token(client: PlaidClient, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_profiles(client: PlaidClient, args: argparse.Namespace) -> int:
+    for profile in client.tokens.profiles():
+        print(profile)
+    return 0
+
+
 def _cmd_link_token(client: PlaidClient, args: argparse.Namespace) -> int:
     print(client.create_link_token(args.products, update_profile=args.update))
     return 0
@@ -106,6 +112,9 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("--token", help="token value (prompted for if omitted)")
     p.set_defaults(func=_cmd_set_token)
 
+    p = sub.add_parser("profiles", help="list profiles with a stored access token")
+    p.set_defaults(func=_cmd_profiles)
+
     p = sub.add_parser("link-token", help="create a Plaid Link token")
     p.add_argument(
         "--product",
@@ -170,7 +179,7 @@ def main(argv: Sequence[str] | None = None, client: PlaidClient | None = None) -
     if getattr(args, "products", None) is None:
         args.products = ["transactions"]
     try:
-        return int(args.func(client or PlaidClient(), args))
+        return int(args.func(client or PlaidClient.from_env(), args))
     except TokenNotFoundError as e:
         print(f"error: {e}", file=sys.stderr)
         return 1

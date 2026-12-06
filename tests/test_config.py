@@ -3,7 +3,9 @@ import sys
 import plaid
 import pytest
 
-from beancount_yapp.config import ConfigError, PlaidSettings
+from beancount_yapp.client import PlaidClient
+from beancount_yapp.config import ClientOptions, ConfigError, PlaidSettings
+from beancount_yapp.tokens import KeyringTokenStore
 
 
 def test_from_env_defaults_to_production() -> None:
@@ -55,3 +57,31 @@ def test_missing_dotenv_with_explicit_path_errors(monkeypatch: pytest.MonkeyPatc
     monkeypatch.setitem(sys.modules, "dotenv", None)
     with pytest.raises(ConfigError, match=r"beancount-yapp\[dotenv\]"):
         PlaidSettings.from_env(dotenv_path=".env")
+
+
+def test_client_options_defaults() -> None:
+    assert ClientOptions.from_env({}) == ClientOptions()
+    assert ClientOptions().keyring_service == "plaid"
+
+
+def test_client_options_from_env() -> None:
+    options = ClientOptions.from_env(
+        {
+            "PLAID_KEYRING_SERVICE": "svc",
+            "PLAID_CLIENT_NAME": "Me",
+            "PLAID_COUNTRY_CODES": "US, CA,",
+            "PLAID_LANGUAGE": "fr",
+        }
+    )
+    assert options == ClientOptions("svc", "Me", ("US", "CA"), "fr")
+
+
+def test_client_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
+    monkeypatch.setenv("PLAID_KEYRING_SERVICE", "svc")
+    monkeypatch.setenv("PLAID_COUNTRY_CODES", "CA")
+    monkeypatch.delenv("PLAID_CLIENT_ID", raising=False)
+    client = PlaidClient.from_env(client_name="Me")
+    assert isinstance(client.tokens, KeyringTokenStore)
+    assert client.tokens.service == "svc"
+    assert client.country_codes == ("CA",)
+    assert client.client_name == "Me"

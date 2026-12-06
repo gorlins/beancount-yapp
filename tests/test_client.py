@@ -154,3 +154,17 @@ def test_iter_transaction_pages(client: PlaidClient, api: MagicMock) -> None:
     ]
     pages = list(client.iter_transaction_pages("bank", START, END, ["x"]))
     assert [p["transactions"] for p in pages] == [["a", "b"], ["c"]]
+
+
+def test_get_item(client: PlaidClient, api: MagicMock) -> None:
+    client.get_item("bank")
+    (req,), _ = api.item_get.call_args
+    assert req.access_token == "access-sandbox-123"
+
+
+def test_create_link_token_account_selection(client: PlaidClient, api: MagicMock) -> None:
+    api.link_token_create.return_value = {"link_token": "link-789"}
+    client.create_link_token(update_profile="bank", account_selection=True)
+    (req,), _ = api.link_token_create.call_args
+    assert req.access_token == "access-sandbox-123"
+    assert req.update.account_selection_enabled is True

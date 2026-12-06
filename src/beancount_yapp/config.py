@@ -9,9 +9,15 @@ from pathlib import Path
 
 import plaid
 
+from .tokens import DEFAULT_KEYRING_SERVICE
+
 ENV_CLIENT_ID = "PLAID_CLIENT_ID"
 ENV_SECRET = "PLAID_SECRET"
 ENV_ENVIRONMENT = "PLAID_ENV"
+ENV_KEYRING_SERVICE = "PLAID_KEYRING_SERVICE"
+ENV_CLIENT_NAME = "PLAID_CLIENT_NAME"
+ENV_COUNTRY_CODES = "PLAID_COUNTRY_CODES"
+ENV_LANGUAGE = "PLAID_LANGUAGE"
 
 _HOSTS = {
     "production": plaid.Environment.Production,
@@ -98,4 +104,49 @@ class PlaidSettings:
         return plaid.Configuration(
             host=self.host,
             api_key={"clientId": self.client_id, "secret": self.secret},
+        )
+
+
+@dataclass(frozen=True)
+class ClientOptions:
+    """Options for :class:`~beancount_yapp.client.PlaidClient` that aren't credentials.
+
+    Attributes:
+        keyring_service: Keyring service holding the access tokens.
+        client_name: Name shown to the user in Plaid Link.
+        country_codes: Countries whose institutions Plaid Link offers.
+        language: Plaid Link's language.
+    """
+
+    keyring_service: str = DEFAULT_KEYRING_SERVICE
+    client_name: str = "beancount-yapp"
+    country_codes: tuple[str, ...] = ("US",)
+    language: str = "en"
+
+    @classmethod
+    def from_env(
+        cls,
+        environ: Mapping[str, str] | None = None,
+        *,
+        dotenv_path: str | Path | None = None,
+        load_dotenv: bool = True,
+    ) -> ClientOptions:
+        """Read options from ``PLAID_KEYRING_SERVICE``, ``PLAID_CLIENT_NAME``,
+        ``PLAID_COUNTRY_CODES`` (comma-separated) and ``PLAID_LANGUAGE``.
+
+        Unset variables keep their defaults. A ``.env`` file is loaded first as in
+        :meth:`PlaidSettings.from_env`.
+        """
+        if environ is None:
+            if load_dotenv:
+                _load_dotenv(dotenv_path)
+            environ = os.environ
+        defaults = cls()
+        countries = environ.get(ENV_COUNTRY_CODES, "")
+        return cls(
+            keyring_service=environ.get(ENV_KEYRING_SERVICE) or defaults.keyring_service,
+            client_name=environ.get(ENV_CLIENT_NAME) or defaults.client_name,
+            country_codes=tuple(c.strip() for c in countries.split(",") if c.strip())
+            or defaults.country_codes,
+            language=environ.get(ENV_LANGUAGE) or defaults.language,
         )

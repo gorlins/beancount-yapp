@@ -32,11 +32,21 @@ needs the `dotenv` extra). Access
 tokens are kept in the system keyring under a *profile* name per linked
 institution.
 
+These optional variables apply to both the `yapp` command and the Fava
+extension:
+
+| Variable                | Default          | Meaning                                         |
+|-------------------------|------------------|-------------------------------------------------|
+| `PLAID_KEYRING_SERVICE` | `plaid`          | keyring service holding the access tokens       |
+| `PLAID_CLIENT_NAME`     | `beancount-yapp` | name Plaid Link shows                           |
+| `PLAID_COUNTRY_CODES`   | `US`             | comma-separated countries of Link's institutions |
+| `PLAID_LANGUAGE`        | `en`             | Plaid Link's language                           |
+
 ```python
 import datetime
 from beancount_yapp.client import PlaidClient
 
-client = PlaidClient()
+client = PlaidClient.from_env()  # options from the environment; or PlaidClient(...)
 accounts = client.get_accounts("my-bank")
 result = client.sync_transactions("my-bank", cursor=saved_cursor)  # added/modified/removed
 txns = client.get_transactions("my-bank", datetime.date(2026, 1, 1), datetime.date(2026, 1, 31))
@@ -46,11 +56,29 @@ The `yapp` command manages tokens and Items:
 
 ```bash
 yapp set-token my-bank       # store an existing access token (prompted)
+yapp profiles                # list profiles with a stored token
 yapp link-token --product investments
 yapp exchange my-broker <public_token>
 yapp accounts my-bank
 yapp remove my-bank          # irreversible; asks for confirmation
 ```
+
+### Linking institutions in Fava
+
+With the `fava` extra, the `beancount_yapp.fava` extension adds a **Plaid** page
+to [Fava](https://beancount.github.io/fava/) that lists every linked profile
+with its accounts and connection status, links new banks and brokerages through
+Plaid Link with the access token stored straight in the keyring, and updates or
+removes existing connections:
+
+```beancount
+2026-01-01 custom "fava-extension" "beancount_yapp.fava"
+```
+
+![Plaid page in Fava](docs/fava/images/plaid-link.png)
+
+See [`docs/fava/plaid-link.md`](docs/fava/plaid-link.md) for how to use it and
+its settings.
 
 ### Downloading and importing
 
@@ -162,6 +190,7 @@ uv sync --all-extras
 uv run pytest
 uv run ruff check . && uv run ruff format --check .
 uv run mypy src
+make screenshots   # regenerate docs/fava/images (see docs/fava/screenshots.py)
 ```
 
 ### Versioning

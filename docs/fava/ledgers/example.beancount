@@ -1,0 +1,5 @@
+; Example ledger for the Fava extension screenshots (docs/fava/screenshots.py).
+option "title" "Example"
+option "operating_currency" "USD"
+
+2026-01-01 custom "fava-extension" "beancount_yapp.fava" "{'profiles': ['old-card']}"

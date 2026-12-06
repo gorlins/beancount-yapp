@@ -4,6 +4,7 @@ from keyring.backend import KeyringBackend
 from keyring.errors import PasswordDeleteError
 
 from beancount_yapp.tokens import (
+    PROFILE_INDEX,
     KeyringTokenStore,
     MemoryTokenStore,
     TokenNotFoundError,
@@ -56,3 +57,41 @@ def test_memory_store_and_require() -> None:
         require_token(store, "bank")
     store.set("bank", "tok")
     assert require_token(store, "bank") == "tok"
+
+
+def test_keyring_store_lists_profiles(fake_keyring: DictKeyring) -> None:
+    store = KeyringTokenStore()
+    assert store.profiles() == []
+    store.set("broker", "t1")
+    store.set("bank", "t2")
+    store.set("bank", "t3")
+    assert store.profiles() == ["bank", "broker"]
+    store.delete("broker")
+    assert store.profiles() == ["bank"]
+    # A token stored before the index existed isn't listed, but still works.
+    fake_keyring.data[("plaid", "old")] = "t4"
+    assert store.profiles() == ["bank"]
+    assert store.get("old") == "t4"
+
+
+def test_keyring_store_drops_stale_index_entries(fake_keyring: DictKeyring) -> None:
+    store = KeyringTokenStore()
+    store.set("bank", "tok")
+    del fake_keyring.data[("plaid", "bank")]
+    with pytest.raises(TokenNotFoundError):
+        store.delete("bank")
+    assert store.profiles() == []
+
+
+def test_keyring_store_index_name_is_reserved(fake_keyring: DictKeyring) -> None:
+    store = KeyringTokenStore()
+    store.set("bank", "tok")
+    with pytest.raises(ValueError, match="reserved"):
+        store.set(PROFILE_INDEX, "tok")
+    assert store.get(PROFILE_INDEX) is None
+    with pytest.raises(TokenNotFoundError):
+        store.delete(PROFILE_INDEX)
+
+
+def test_memory_store_profiles() -> None:
+    assert MemoryTokenStore({"b": "1", "a": "2"}).profiles() == ["a", "b"]

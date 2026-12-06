@@ -21,9 +21,11 @@ from plaid.model.investments_transactions_get_request import InvestmentsTransact
 from plaid.model.investments_transactions_get_request_options import (
     InvestmentsTransactionsGetRequestOptions,
 )
+from plaid.model.item_get_request import ItemGetRequest
 from plaid.model.item_public_token_exchange_request import ItemPublicTokenExchangeRequest
 from plaid.model.item_remove_request import ItemRemoveRequest
 from plaid.model.link_token_create_request import LinkTokenCreateRequest
+from plaid.model.link_token_create_request_update import LinkTokenCreateRequestUpdate
 from plaid.model.link_token_create_request_user import LinkTokenCreateRequestUser
 from plaid.model.link_token_transactions import LinkTokenTransactions
 from plaid.model.personal_finance_category_version import PersonalFinanceCategoryVersion
@@ -33,7 +35,7 @@ from plaid.model.transactions_get_request_options import TransactionsGetRequestO
 from plaid.model.transactions_sync_request import TransactionsSyncRequest
 from plaid.model.transactions_sync_request_options import TransactionsSyncRequestOptions
 
-from .config import PlaidSettings
+from .config import ClientOptions, PlaidSettings
 from .tokens import KeyringTokenStore, TokenStore, require_token
 
 #: Maximum history Plaid will backfill for transactions.
@@ -102,6 +104,21 @@ class PlaidClient:
         self.language = language
         self.days_requested = days_requested
 
+    @classmethod
+    def from_env(cls, **kwargs: Any) -> PlaidClient:
+        """A client configured from the environment (and ``.env``, see :mod:`.config`).
+
+        Options come from :meth:`ClientOptions.from_env`; credentials are read
+        from the environment on first use, so commands that only touch stored
+        tokens work without them. Keyword arguments are passed to the constructor.
+        """
+        options = ClientOptions.from_env()
+        kwargs.setdefault("tokens", KeyringTokenStore(options.keyring_service))
+        kwargs.setdefault("client_name", options.client_name)
+        kwargs.setdefault("country_codes", options.country_codes)
+        kwargs.setdefault("language", options.language)
+        return cls(**kwargs)
+
     @property
     def api(self) -> plaid_api.PlaidApi:
         if self._api is None:
@@ -117,6 +134,12 @@ class PlaidClient:
     def get_accounts(self, profile: str) -> Any:
         """Return the ``/accounts/get`` response (accounts with balances)."""
         return self.api.accounts_get(AccountsGetRequest(access_token=self._token(profile)))
+
+    # --- Items --------------------------------------------------------------
+
+    def get_item(self, profile: str) -> Any:
+        """Return the ``/item/get`` response: the Item's institution, products and error."""
+        return self.api.item_get(ItemGetRequest(access_token=self._token(profile)))
 
     # --- Transactions -----------------------------------------------------
 
@@ -288,6 +311,7 @@ class PlaidClient:
         products: Sequence[str] = ("transactions",),
         *,
         update_profile: str | None = None,
+        account_selection: bool = False,
     ) -> str:
         """Create a Plaid Link token.
 
@@ -297,6 +321,8 @@ class PlaidClient:
             update_profile: If given, create a token for Link *update mode* to
                 repair or re-consent the existing Item for this profile;
                 ``products`` is then ignored.
+            account_selection: In update mode, also let the user add or
+                remove accounts shared with the Item.
         """
         kwargs: dict[str, Any] = {
             "client_name": self.client_name,
@@ -306,6 +332,8 @@ class PlaidClient:
         }
         if update_profile:
             kwargs["access_token"] = self._token(update_profile)
+            if account_selection:
+                kwargs["update"] = LinkTokenCreateRequestUpdate(account_selection_enabled=True)
         else:
             kwargs["products"] = [Products(p) for p in products]
             if "transactions" in products:
