@@ -23,8 +23,8 @@ src/beancount_yapp/   package source (src layout)
   config.py           PlaidSettings (credentials) and ClientOptions from env / .env
   tokens.py           TokenStore protocol; keyring and in-memory stores
   client.py           PlaidClient: accounts, transactions (sync/get), Link, Items
-  cli.py              `yapp` console script
-  export.py           save raw Plaid responses as JSON (`yapp download`)
+  cli.py              `bean-yapp` console script
+  export.py           save raw Plaid responses as JSON (`bean-yapp download`)
   categories.py       CategoryMapper: personal finance category -> account
   fava/               fava extensions: link.py (PlaidLink: endpoints), PlaidLink.js
                       (page script), templates/PlaidLink.html
@@ -83,7 +83,7 @@ sandbox tests with the secrets of the `plaid-sandbox` GitHub environment.
   (forced regardless of `PLAID_ENV`); it creates a sandbox Item per session and
   removes it afterwards.
 - `tests/fixtures/plaid/` holds synthetic files in exactly the shape
-  `yapp download` writes; `tests/test_fixtures.py` checks each against
+  `bean-yapp download` writes; `tests/test_fixtures.py` checks each against
   plaid-python's response models, round-trips them through a mocked download,
   and compares extraction to `expected.beancount`. Regenerate that after an
   intentional change with `UPDATE_GOLDEN=1 uv run pytest tests/test_fixtures.py`

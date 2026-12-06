@@ -115,7 +115,7 @@ def test_identify_is_exclusive_per_account(tmp_path: Path) -> None:
 
 def test_identify_requires_account_id(imp: PlaidTransactionImporter, tmp_path: Path) -> None:
     doc = get_doc()
-    del doc["account_id"]  # not written by ``yapp download``
+    del doc["account_id"]  # not written by ``bean-yapp download``
     assert not imp.identify(write(tmp_path, "f.json", doc))
 
 

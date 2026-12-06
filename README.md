@@ -3,7 +3,7 @@
 Yet Another Plaid Plugin for [beancount](https://github.com/beancount/beancount).
 
 - **`beancount_yapp.client`** – `PlaidClient` to download account and transaction data from Plaid
-  (with `config` for credentials, `tokens` for access-token storage, and the `yapp` CLI)
+  (with `config` for credentials, `tokens` for access-token storage, and the `bean-yapp` CLI)
 - **`beancount_yapp.fava`** – fava extensions to configure the plugin
 - **`beancount_yapp.importers`** – [beangulp](https://github.com/beancount/beangulp) importers
 
@@ -32,7 +32,7 @@ needs the `dotenv` extra). Access
 tokens are kept in the system keyring under a *profile* name per linked
 institution.
 
-These optional variables apply to both the `yapp` command and the Fava
+These optional variables apply to both the `bean-yapp` command and the Fava
 extension:
 
 | Variable                | Default          | Meaning                                         |
@@ -52,15 +52,15 @@ result = client.sync_transactions("my-bank", cursor=saved_cursor)  # added/modif
 txns = client.get_transactions("my-bank", datetime.date(2026, 1, 1), datetime.date(2026, 1, 31))
 ```
 
-The `yapp` command manages tokens and Items:
+The `bean-yapp` command manages tokens and Items:
 
 ```bash
-yapp set-token my-bank       # store an existing access token (prompted)
-yapp profiles                # list profiles with a stored token
-yapp link-token --product investments
-yapp exchange my-broker <public_token>
-yapp accounts my-bank
-yapp remove my-bank          # irreversible; asks for confirmation
+bean-yapp set-token my-bank       # store an existing access token (prompted)
+bean-yapp profiles                # list profiles with a stored token
+bean-yapp link-token --product investments
+bean-yapp exchange my-broker <public_token>
+bean-yapp accounts my-bank
+bean-yapp remove my-bank          # irreversible; asks for confirmation
 ```
 
 ### Linking institutions in Fava
@@ -82,15 +82,15 @@ its settings.
 
 ### Downloading and importing
 
-`yapp download` saves raw Plaid responses, one file per account and per
+`bean-yapp download` saves raw Plaid responses, one file per account and per
 response page:
 
 ```bash
-yapp download my-bank -o downloads/               # /transactions/get, last 30 days
-yapp download my-bank transactions --start 2026-01-01 --end 2026-06-30 -o downloads/
-yapp download my-bank sync -o downloads/          # /transactions/sync, per-account cursor
-yapp download my-broker investments -o downloads/ # /investments/transactions/get
-yapp download my-bank sync --account <account_id> -o downloads/  # just one account
+bean-yapp download my-bank -o downloads/               # /transactions/get, last 30 days
+bean-yapp download my-bank transactions --start 2026-01-01 --end 2026-06-30 -o downloads/
+bean-yapp download my-bank sync -o downloads/          # /transactions/sync, per-account cursor
+bean-yapp download my-broker investments -o downloads/ # /investments/transactions/get
+bean-yapp download my-bank sync --account <account_id> -o downloads/  # just one account
 ```
 
 Files are named `<UTC time>.<account name>-<mask>-<id prefix>.<kind>.<page>.json`,
@@ -100,7 +100,7 @@ downloads continue from the `next_cursor` in that account's newest sync file.
 Without `--account`, `investments` downloads investment accounts and the other
 kinds download all remaining accounts.
 
-Import them with beangulp, one importer per account (`yapp accounts my-bank`
+Import them with beangulp, one importer per account (`bean-yapp accounts my-bank`
 lists the ids). The same importer reads both `/transactions/get` and
 `/transactions/sync` files:
 

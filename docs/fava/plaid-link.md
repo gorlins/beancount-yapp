@@ -29,7 +29,7 @@ profile is never overwritten. Each linked profile also has:
 
 Configuration, from Plaid credentials to the keyring service and the name
 Plaid Link shows, comes from the `fava` process's environment (or a `.env`
-file), exactly as for the `yapp` command; see the
+file), exactly as for the `bean-yapp` command; see the
 [main README](../../README.md#plaid-usage). Fava's `--read-only` mode disables
 everything but the listing.
 
