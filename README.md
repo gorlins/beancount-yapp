@@ -178,10 +178,12 @@ By default `TRANSFER_IN_X` and `TRANSFER_OUT_X` map to the same account so it
 works as a clearing account for both legs of a transfer; pass
 `merge_transfer_directions=False` to keep them apart.
 
-Loan disbursements (`LOAN_DISBURSEMENTS`) are borrowed money, not spending, so
-they go under the transfer parent as clearing accounts
-(`Assets:Transfers:LoanDisbursements:Auto`); put them in `hierarchy` to place
-them elsewhere. Other categories keep Plaid's grouping by default, so credit card payments
+Loan disbursements (`LOAN_DISBURSEMENTS`) mirror loan payments: payments are
+expenses (`Expenses:LoanPayments:CarPayment`) and disbursements are income
+(`Income:LoanDisbursements:Auto`). When the loan account is imported too, its
+leg and the cash leg cancel, so these work as clearing accounts that net to
+zero; keep them out of income and spending totals. Put them in `hierarchy` to
+place them elsewhere. Other categories keep Plaid's grouping by default, so credit card payments
 (`LOAN_PAYMENTS_CREDIT_CARD_PAYMENT`) are expenses. To treat them as transfers,
 put them under a transfer parent:
 `CategoryMapper({"Assets:Transfers": ["LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"]})`.

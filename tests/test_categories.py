@@ -19,7 +19,7 @@ def test_account_component() -> None:
         (
             "LOAN_DISBURSEMENTS",
             "LOAN_DISBURSEMENTS_AUTO",
-            "Assets:Transfers:LoanDisbursements:Auto",
+            "Income:LoanDisbursements:Auto",
         ),
         ("LOAN_PAYMENTS", "LOAN_PAYMENTS_CAR_PAYMENT", "Expenses:LoanPayments:CarPayment"),
     ],
@@ -64,12 +64,12 @@ def test_hierarchy(primary: str, detailed: str, expected: str) -> None:
     assert CategoryMapper(HIERARCHY)(primary, detailed) == expected
 
 
-def test_loan_disbursements_follow_transfer_parent_and_hierarchy() -> None:
+def test_loan_disbursements_follow_income_parent_and_hierarchy() -> None:
     assert (
-        CategoryMapper(transfer_parent="Assets:Clearing")(
+        CategoryMapper(income_parent="Income:Plaid")(
             "LOAN_DISBURSEMENTS", "LOAN_DISBURSEMENTS_PERSONAL"
         )
-        == "Assets:Clearing:LoanDisbursements:Personal"
+        == "Income:Plaid:LoanDisbursements:Personal"
     )
     mapper = CategoryMapper({"Liabilities:Loans": ["LOAN_DISBURSEMENTS"]})
     assert (
