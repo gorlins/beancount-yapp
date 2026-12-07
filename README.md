@@ -178,6 +178,12 @@ By default `TRANSFER_IN_X` and `TRANSFER_OUT_X` map to the same account so it
 works as a clearing account for both legs of a transfer; pass
 `merge_transfer_directions=False` to keep them apart.
 
+Loan disbursements (`LOAN_DISBURSEMENTS_*`, such as a HELOC draw) are money
+coming in from a loan, not spending, so they go under the transfer parent
+(`Assets:Transfers:LoanDisbursements:Mortgage`) to work as a clearing account.
+`bean-yapp categories` still opens them; only `TRANSFER_*` categories are left
+out unless you pass `--include-transfers`.
+
 Categories keep Plaid's grouping by default, so credit card payments
 (`LOAN_PAYMENTS_CREDIT_CARD_PAYMENT`) are expenses. To treat them as transfers,
 put them under a transfer parent:

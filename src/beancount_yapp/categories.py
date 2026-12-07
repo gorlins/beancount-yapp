@@ -32,8 +32,8 @@ class CategoryMapper:
             (``FOOD_AND_DRINK_GROCERIES``); a detailed code wins over its primary.
         expense_parent: Parent for spending categories not in ``hierarchy``.
         income_parent: Parent for ``INCOME*`` categories not in ``hierarchy``.
-        transfer_parent: Parent for ``TRANSFER_IN*`` / ``TRANSFER_OUT*``
-            categories not in ``hierarchy``.
+        transfer_parent: Parent for ``TRANSFER_IN*`` / ``TRANSFER_OUT*`` and
+            ``LOAN_DISBURSEMENTS*`` categories not in ``hierarchy``.
         merge_transfer_directions: Map ``TRANSFER_IN_X`` and ``TRANSFER_OUT_X``
             to the same account, so transfer accounts work as clearing accounts
             that both legs of a transfer post to.
@@ -47,7 +47,12 @@ class CategoryMapper:
     ``INCOME``             ``<parent>:D``              ``Income:Wages``
     transfer (merged)      ``<parent>:D``              ``Assets:Transfers:Savings``
     transfer (unmerged)    ``<parent>:P:D``            ``Assets:Transfers:TransferIn:Savings``
+    loan disbursement      ``<parent>:P:D``            ``Assets:Transfers:LoanDisbursements:Auto``
     =====================  ==========================  ==============================
+
+    A loan disbursement is money coming in from a loan, not spending, so it
+    goes under ``transfer_parent`` by default: the loan's own entry and the
+    deposit both post to that clearing account.
 
     When merging, a trailing ``_IN`` / ``_OUT`` is also dropped from ``D``, so
     ``TRANSFER_IN_OTHER_TRANSFER_IN`` and ``TRANSFER_OUT_OTHER_TRANSFER_OUT``
@@ -82,5 +87,8 @@ class CategoryMapper:
                 return f"{parent}:{account_component(detail)}"
             return f"{parent}:{account_component(primary)}:{account_component(detail)}"
 
-        parent = parent or self.expense_parent
+        if primary.startswith("LOAN_DISBURSEMENTS"):
+            parent = parent or self.transfer_parent
+        else:
+            parent = parent or self.expense_parent
         return f"{parent}:{account_component(primary)}:{account_component(detail)}"
