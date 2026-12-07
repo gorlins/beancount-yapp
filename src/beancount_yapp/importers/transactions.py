@@ -34,19 +34,30 @@ EXCLUDED_FIELDS = frozenset(
     }
 )
 
+#: Metadata not set on transactions by default (see ``PlaidImporter.ignored_meta``).
+IGNORED_META = frozenset(
+    {
+        # Who holds the (sub-)account: describes the account, not the
+        # transaction, and is free text that varies by institution.
+        "plaid_account_owner",
+        # The account's balance after the transaction: account state, better
+        # checked with balance assertions.
+        "plaid_running_balance",
+        # The merchant's website: describes the merchant, like the logo.
+        "plaid_website",
+        # The version of Plaid's category taxonomy, not part of the category.
+        "plaid_pf_version",
+    }
+)
+
+#: Deprecated metadata, set only when its replacement is missing (see
+#: ``PlaidImporter.superseded_meta``).
+SUPERSEDED_META = {
+    # Plaid deprecated transaction_type in favor of payment_channel.
+    "plaid_transaction_type": "plaid_payment_channel",
+}
+
 CategoryFn = Callable[[str, str], str]
-
-
-def plaid_payee(transaction: Mapping[str, Any]) -> str | None:
-    """Best-guess payee: the merchant name, else the last counterparty's name."""
-    merchant = transaction.get("merchant_name")
-    if merchant:
-        return str(merchant)
-    counterparties = transaction.get("counterparties") or []
-    if counterparties:
-        name = counterparties[-1].get("name")
-        return str(name) if name else None
-    return None
 
 
 class PlaidTransactionImporter(PlaidImporter):
@@ -67,6 +78,8 @@ class PlaidTransactionImporter(PlaidImporter):
     """
 
     item_fields: ClassVar[tuple[str, ...]] = ("transactions", "added", "modified")
+    ignored_meta: ClassVar[frozenset[str]] = IGNORED_META
+    superseded_meta: ClassVar[Mapping[str, str]] = SUPERSEDED_META
 
     def __init__(
         self,
@@ -104,14 +117,11 @@ class PlaidTransactionImporter(PlaidImporter):
         number = -as_decimal(t["amount"])
         pfc = t.get("personal_finance_category") or {}
 
-        meta = data.new_metadata(filepath, lineno)
-        meta[PLAID_ID] = str(t["transaction_id"])
-        payee = plaid_payee(t)
-        if payee:
-            meta["plaid_payee"] = payee
-        meta.update(
+        plaid_meta = {PLAID_ID: str(t["transaction_id"])}
+        plaid_meta.update(
             item_metadata(t, exclude=EXCLUDED_FIELDS, rename={"personal_finance_category": "pf"})
         )
+        meta = data.new_metadata(filepath, lineno, self.filter_meta(plaid_meta))
 
         postings = [
             data.Posting(self.importer_account, Amount(number, currency), None, None, None, None)

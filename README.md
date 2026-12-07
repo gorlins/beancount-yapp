@@ -132,10 +132,26 @@ are marked as duplicates; repeated balance assertions (one per page) are too.
 beangulp's fuzzy match (close date and amount) only pairs a transaction with
 entries that have no `plaid_id`, such as ones imported from a CSV statement, so
 two similar purchases a day or two apart are both kept.
-Pending transactions are skipped. Every other non-empty field Plaid returns is
-kept as `plaid_`-prefixed metadata, with nested objects flattened
-(`plaid_location_city`, `plaid_pf_detailed`, `plaid_payment_channel`, ...);
-`plaid_payee` is a best guess at the payee from the merchant or counterparty.
+Pending transactions are skipped. The non-empty fields Plaid returns about each
+transaction are kept as `plaid_`-prefixed metadata, with nested objects
+flattened (`plaid_location_city`, `plaid_pf_detailed`, `plaid_payment_channel`,
+...). Fields that describe the account or Plaid rather than the transaction,
+or that repeat other metadata, are left out: `plaid_account_owner`,
+`plaid_running_balance`, `plaid_website`, and `plaid_pf_version`.
+`plaid_transaction_type`, deprecated by Plaid, is kept only when
+`plaid_payment_channel`, which replaces it, is missing. Pass `ignore_meta` to leave out more; its
+keys may be glob patterns:
+
+```python
+PlaidTransactionImporter(
+    "Assets:Bank:Checking",
+    "<checking account_id>",
+    ignore_meta=["plaid_location_*", "plaid_merchant_category_code"],
+)
+```
+
+`plaid_id` is always kept, since deduplication relies on it. To bring back a
+field left out by default, subclass and override `ignored_meta`.
 
 Each file also yields a `balance` assertion from the account's current balance,
 dated the day after Plaid's `last_updated_datetime` (or the download time) in

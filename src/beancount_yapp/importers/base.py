@@ -9,9 +9,10 @@ from __future__ import annotations
 
 import abc
 import datetime
+import fnmatch
 import json
 import os
-from collections.abc import Mapping
+from collections.abc import Iterable, Mapping
 from decimal import Decimal
 from typing import Any, ClassVar
 
@@ -95,7 +96,22 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
             current balance.
         tz: Time zone for dating balance assertions; defaults to the system's
             local time zone.
+        ignore_meta: Extra metadata keys not to set on imported transactions,
+            on top of :attr:`ignored_meta`. Keys are as they appear in the
+            ledger and may be glob patterns, e.g. ``plaid_location_*``.
+            ``plaid_id`` is always set, since deduplication relies on it.
     """
+
+    #: Metadata keys (or glob patterns) never set on imported transactions:
+    #: fields that describe the account or Plaid itself rather than the
+    #: transaction, or that repeat other metadata. Override in a subclass to
+    #: change the defaults; pass ``ignore_meta`` to add to them.
+    ignored_meta: ClassVar[frozenset[str]] = frozenset()
+
+    #: Deprecated metadata keys mapped to the keys replacing them: a deprecated
+    #: key is left out only when its replacement is set, so files from before
+    #: the replacement existed keep the information.
+    superseded_meta: ClassVar[Mapping[str, str]] = {}
 
     #: Top-level response keys holding this importer's items; a file is only
     #: identified if it has at least one of them.
@@ -110,6 +126,7 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         flag: str = "*",
         balance: bool = True,
         tz: datetime.tzinfo | None = None,
+        ignore_meta: Iterable[str] = (),
     ) -> None:
         self.importer_account = account
         self.account_id = account_id
@@ -117,6 +134,7 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         self.flag = flag
         self.balance = balance
         self.tz = tz
+        self.ignore_meta = tuple(ignore_meta)
 
     @property
     def name(self) -> str:
@@ -222,6 +240,23 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
             super().deduplicate(without_id, existing)
 
     # --- shared helpers -------------------------------------------------------
+
+    def is_ignored_meta(self, key: str) -> bool:
+        """Whether metadata ``key`` is in :attr:`ignored_meta` or ``ignore_meta``."""
+        if key == PLAID_ID:
+            return False
+        return any(
+            fnmatch.fnmatchcase(key, pattern) for pattern in (*self.ignored_meta, *self.ignore_meta)
+        )
+
+    def filter_meta(self, meta: Mapping[str, Any]) -> dict[str, Any]:
+        """``meta`` without the keys :meth:`is_ignored_meta` rejects, and without
+        keys in :attr:`superseded_meta` whose replacement is set."""
+        return {
+            k: v
+            for k, v in meta.items()
+            if not self.is_ignored_meta(k) and self.superseded_meta.get(k) not in meta
+        }
 
     def account_data(self, doc: Mapping[str, Any]) -> Mapping[str, Any] | None:
         """This importer's entry in the response's ``accounts`` list."""

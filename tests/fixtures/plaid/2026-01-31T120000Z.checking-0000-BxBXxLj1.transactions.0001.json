@@ -110,7 +110,7 @@
     },
     {
       "account_id": "BxBXxLj1m4HMXBm9WZZmCWVbPjX16EHwv99vp",
-      "account_owner": null,
+      "account_owner": "CARD 0000",
       "amount": 54.17,
       "authorized_date": "2026-01-28",
       "authorized_datetime": null,
@@ -141,6 +141,7 @@
         "store_number": "12"
       },
       "logo_url": null,
+      "merchant_category_code": "5411",
       "merchant_entity_id": null,
       "merchant_name": "Corner Grocer",
       "name": "CORNER GROCER #12 SPRINGFIELD",
@@ -161,14 +162,16 @@
       "personal_finance_category": {
         "confidence_level": "VERY_HIGH",
         "detailed": "FOOD_AND_DRINK_GROCERIES",
-        "primary": "FOOD_AND_DRINK"
+        "primary": "FOOD_AND_DRINK",
+        "version": "v2"
       },
       "personal_finance_category_icon_url": "https://plaid-category-icons.plaid.com/PFC_FOOD_AND_DRINK.png",
+      "running_balance": 1250.75,
       "transaction_code": null,
       "transaction_id": "7Bo3ZgRjYLtk1dDE6ynEuA4VKbmJ6xc8pWmzx",
       "transaction_type": "place",
       "unofficial_currency_code": null,
-      "website": null
+      "website": "cornergrocer.example"
     },
     {
       "account_id": "BxBXxLj1m4HMXBm9WZZmCWVbPjX16EHwv99vp",
