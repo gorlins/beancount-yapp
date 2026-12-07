@@ -31,7 +31,8 @@ class CategoryMapper:
             ``{"Expenses:Home": ["RENT_AND_UTILITIES", "HOME_IMPROVEMENT"]}``.
             Codes may be primary (``FOOD_AND_DRINK``) or detailed
             (``FOOD_AND_DRINK_GROCERIES``); a detailed code wins over its primary.
-        expense_parent: Parent for spending categories not in ``hierarchy``.
+        expense_parent: Parent for spending categories, ``LOAN_PAYMENTS``
+            included, not in ``hierarchy``.
         income_parent: Parent for ``INCOME*`` and ``LOAN_DISBURSEMENTS``
             categories not in ``hierarchy``.
         transfer_parent: Parent for ``TRANSFER_IN*`` / ``TRANSFER_OUT*``
@@ -49,6 +50,7 @@ class CategoryMapper:
     ``INCOME``             ``<parent>:D``              ``Income:Wages``
     transfer (merged)      ``<parent>:D``              ``Assets:Transfers:Savings``
     transfer (unmerged)    ``<parent>:P:D``            ``Assets:Transfers:TransferIn:Savings``
+    loan payment           ``<parent>:P:D``            ``Expenses:LoanPayments:CarPayment``
     loan disbursement      ``<parent>:P:D``            ``Income:LoanDisbursements:Auto``
     =====================  ==========================  ==============================
 
