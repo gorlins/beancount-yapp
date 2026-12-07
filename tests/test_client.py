@@ -196,3 +196,16 @@ def test_iter_transaction_pages(client: PlaidClient, api: MagicMock) -> None:
 def test_get_item(client: PlaidClient, api: MagicMock) -> None:
     client.get_item("bank")
     api.item.get.assert_called_once_with(access_token="access-sandbox-123")
+
+
+def test_get_institution(client: PlaidClient, api: MagicMock) -> None:
+    client.get_institution("ins_1")
+    api.institutions.get_by_id.assert_called_once_with(
+        institution_id="ins_1",
+        country_codes=["US"],
+        options={
+            "include_optional_metadata": True,
+            "include_status": True,
+            "include_auth_metadata": True,
+        },
+    )

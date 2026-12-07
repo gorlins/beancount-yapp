@@ -12,7 +12,7 @@ import pytest
 from fava.application import create_app
 from flask import Flask
 from flask.testing import FlaskClient
-from plaid import AccountsGetResponse, ItemGetResponse
+from plaid import AccountsGetResponse, InstitutionsGetByIdResponse, ItemGetResponse
 from plaid.core.unchecked_base_model import construct_type
 
 from beancount_yapp.client import PlaidClient
@@ -48,9 +48,21 @@ ACCOUNTS = {
             "type": "depository",
             "subtype": "checking",
             "balances": {"current": 100.5, "iso_currency_code": "USD"},
-            "persistent_account_id": "hidden",
+            "persistent_account_id": "persistent-1",
+            "holder_category": "personal",
         }
     ]
+}
+
+
+INSTITUTION = {
+    "institution": {
+        "institution_id": "ins_1",
+        "name": "Example Bank",
+        "url": "https://bank.example",
+        "logo": "iVBORw0KGgo=",
+        "oauth": False,
+    }
 }
 
 
@@ -77,6 +89,9 @@ def api() -> MagicMock:
     api = MagicMock(name="Plaid")
     api.item.get.return_value = construct_type(type_=ItemGetResponse, object_=ITEM)
     api.accounts.get.return_value = construct_type(type_=AccountsGetResponse, object_=ACCOUNTS)
+    api.institutions.get_by_id.return_value = construct_type(
+        type_=InstitutionsGetByIdResponse, object_=INSTITUTION
+    )
     api.link.create_token.return_value = SimpleNamespace(link_token="link-1")
     api.item.exchange_public_token.return_value = SimpleNamespace(access_token="access-new")
     return api
@@ -146,17 +161,19 @@ def test_item_summary(web: FlaskClient) -> None:
     assert data["item"]["institution_name"] == "Example Bank"
     assert data["error"] is None
     assert data["needs_update"] is False
-    assert data["accounts"] == [
-        {
-            "account_id": "acct-1",
-            "name": "Checking",
-            "official_name": None,
-            "mask": "0000",
-            "type": "depository",
-            "subtype": "checking",
-            "balances": {"current": 100.5, "iso_currency_code": "USD"},
-        }
-    ]
+    assert data["status"] == ITEM["status"]
+    assert data["institution"] == INSTITUTION["institution"]
+    # Every field Plaid set, for the details view.
+    assert data["accounts"] == ACCOUNTS["accounts"]
+
+
+def test_item_without_institution(web: FlaskClient, api: MagicMock) -> None:
+    api.institutions.get_by_id.side_effect = api_error("INVALID_INSTITUTION")
+    data = web.get(f"{BASE}/item", query_string={"profile": "bank"}).json
+    assert data is not None
+    assert data["institution"] is None
+    assert data["error"] is None
+    assert data["accounts"] == ACCOUNTS["accounts"]
 
 
 def test_item_needing_update(web: FlaskClient, api: MagicMock) -> None:

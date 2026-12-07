@@ -115,6 +115,18 @@ class PlaidClient:
         """Return the ``/item/get`` response: the Item's institution, products and error."""
         return self.api.item.get(access_token=self._token(profile))
 
+    def get_institution(self, institution_id: str) -> Any:
+        """Return the ``/institutions/get_by_id`` response, with optional metadata and status."""
+        return self.api.institutions.get_by_id(
+            institution_id=institution_id,
+            country_codes=list(self.country_codes),
+            options={
+                "include_optional_metadata": True,
+                "include_status": True,
+                "include_auth_metadata": True,
+            },
+        )
+
     # --- Transactions -----------------------------------------------------
 
     def iter_sync_pages(

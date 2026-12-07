@@ -12,16 +12,19 @@ as soon as it opens.
 
 from __future__ import annotations
 
+import base64
 import os
 import socket
+import struct
 import sys
 import threading
+import zlib
 from pathlib import Path
 from types import SimpleNamespace
 from unittest.mock import MagicMock
 
 from fava.application import create_app
-from plaid import AccountsGetResponse, ItemGetResponse, PlaidError
+from plaid import AccountsGetResponse, InstitutionsGetByIdResponse, ItemGetResponse, PlaidError
 from plaid.core.unchecked_base_model import construct_type
 from plaid.errors import BadRequestError
 from playwright.sync_api import Page, sync_playwright
@@ -35,7 +38,10 @@ HERE = Path(__file__).parent
 LEDGER = HERE / "ledgers" / "example.beancount"
 IMAGES = HERE / "images"
 
-INSTITUTIONS = {"access-bank": "First Example Bank", "access-broker": "Example Brokerage"}
+INSTITUTIONS = {
+    "access-bank": ("ins_example_1", "First Example Bank", (0x1F, 0x6F, 0xB2)),
+    "access-broker": ("ins_example_2", "Example Brokerage", (0x2E, 0x8B, 0x57)),
+}
 ACCOUNTS = {
     "access-bank": [
         ("Checking", "0000", "depository", "checking", 2410.17, "ExampleCheckingAccountId0000"),
@@ -61,6 +67,20 @@ def plaid_error(code: str, message: str) -> BadRequestError:
     )
 
 
+def logo(rgb: tuple[int, int, int], size: int = 48) -> str:
+    """A made-up institution logo: a plain square PNG, base64-encoded as Plaid sends logos."""
+
+    def chunk(kind: bytes, data: bytes) -> bytes:
+        body = kind + data
+        return struct.pack(">I", len(data)) + body + struct.pack(">I", zlib.crc32(body))
+
+    rows = b"".join(b"\0" + bytes(rgb) * size for _ in range(size))
+    png = b"\x89PNG\r\n\x1a\n"
+    png += chunk(b"IHDR", struct.pack(">IIBBBBB", size, size, 8, 2, 0, 0, 0))
+    png += chunk(b"IDAT", zlib.compress(rows)) + chunk(b"IEND", b"")
+    return base64.b64encode(png).decode()
+
+
 def item_get(access_token: str) -> ItemGetResponse:
     broken = access_token == "access-broker"
     error = {
@@ -71,8 +91,13 @@ def item_get(access_token: str) -> ItemGetResponse:
         type_=ItemGetResponse,
         object_={
             "item": {
-                "item_id": "item-example",
-                "institution_name": INSTITUTIONS[access_token],
+                "item_id": f"ExampleItemId-{access_token}",
+                "institution_id": INSTITUTIONS[access_token][0],
+                "institution_name": INSTITUTIONS[access_token][1],
+                "products": ["transactions"],
+                "billed_products": ["transactions"],
+                "available_products": ["balance", "investments"],
+                "update_type": "background",
                 "error": error if broken else None,
             },
             "status": {"transactions": {"last_successful_update": "2026-12-06T14:02:11Z"}},
@@ -90,17 +115,46 @@ def accounts_get(access_token: str) -> AccountsGetResponse:
             "mask": mask,
             "type": type_,
             "subtype": subtype,
-            "balances": {"current": balance, "iso_currency_code": "USD"},
+            "official_name": f"Example {name}",
+            "balances": {
+                "available": None if type_ == "credit" else balance,
+                "current": balance,
+                "limit": 5000 if type_ == "credit" else None,
+                "iso_currency_code": "USD",
+            },
+            "holder_category": "personal",
+            "persistent_account_id": f"ExamplePersistentId{mask}",
         }
         for name, mask, type_, subtype, balance, account_id in ACCOUNTS[access_token]
     ]
     return construct_type(type_=AccountsGetResponse, object_={"accounts": accounts})
 
 
+def institutions_get_by_id(institution_id: str, **kwargs: object) -> InstitutionsGetByIdResponse:
+    _, name, color = next(i for i in INSTITUTIONS.values() if i[0] == institution_id)
+    return construct_type(
+        type_=InstitutionsGetByIdResponse,
+        object_={
+            "institution": {
+                "institution_id": institution_id,
+                "name": name,
+                "url": "https://www.example.com",
+                "primary_color": "#{:02x}{:02x}{:02x}".format(*color),
+                "logo": logo(color),
+                "products": ["transactions", "balance"],
+                "country_codes": ["US"],
+                "routing_numbers": ["000000000"],
+                "oauth": True,
+            }
+        },
+    )
+
+
 def mock_client() -> PlaidClient:
     api = MagicMock(name="Plaid")
     api.item.get.side_effect = item_get
     api.accounts.get.side_effect = accounts_get
+    api.institutions.get_by_id.side_effect = institutions_get_by_id
     api.link.create_token.return_value = SimpleNamespace(link_token="link-sandbox-example")
     tokens = MemoryTokenStore({"my-bank": "access-bank", "my-broker": "access-broker"})
     return PlaidClient(api, tokens=tokens)
@@ -148,6 +202,15 @@ def main() -> None:
             page.locator('section[data-profile="my-bank"] table').wait_for()
             page.locator('section[data-profile="my-broker"] .yapp-error').wait_for()
             save(page, "plaid-link")
+            bank = page.locator('section[data-profile="my-bank"]')
+            bank.get_by_role("button", name="Details for Checking ••0000").click()
+            bank.locator(".yapp-connection summary").click()
+            # Fava's content area scrolls, so make the window tall enough for all of it.
+            page.set_viewport_size({"width": 1100, "height": 2000})
+            save(page, "plaid-link-details")
+            page.set_viewport_size({"width": 1100, "height": 1000})
+            bank.get_by_role("button", name="Details for Checking ••0000").click()
+            bank.locator(".yapp-connection summary").click()
             page.get_by_text("Link a bank", exact=True).click()
             page.locator("#yapp-save:not([hidden])").wait_for()
             page.locator("#yapp-save input").blur()

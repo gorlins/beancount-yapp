@@ -27,7 +27,8 @@
   <h3>Linked institutions</h3>
   <p>
     Profiles with an access token in the keyring (plus any listed in the extension's
-    <code>profiles</code> setting). Use the account ids with the importers.
+    <code>profiles</code> setting). Use the account ids with the importers; expand an
+    account or a connection for everything Plaid reports about it.
   </p>
   <div id="yapp-items"><p>Loading…</p></div>
 </div>
@@ -49,5 +50,25 @@
     color: var(--text-color-lighter, #666);
     border: 1px solid currentcolor;
   }
+  .yapp-plaid .yapp-logo { height: 1.2em; margin-right: 0.4em; vertical-align: text-bottom; }
+  .yapp-plaid .yapp-toggle {
+    padding: 0 0.3em;
+    border: none;
+    background: none;
+    color: inherit;
+    cursor: pointer;
+  }
+  .yapp-plaid .yapp-details {
+    display: grid;
+    grid-template-columns: max-content 1fr;
+    gap: 0.1em 1em;
+    margin: 0.25em 0 0.5em 1.5em;
+    font-size: 0.9em;
+  }
+  .yapp-plaid .yapp-details dt { color: var(--text-color-lighter, #666); }
+  .yapp-plaid .yapp-details dd { margin: 0; overflow-wrap: anywhere; }
+  .yapp-plaid .yapp-connection { margin: 0.5em 0; }
+  .yapp-plaid .yapp-connection summary { cursor: pointer; }
+  .yapp-plaid .yapp-connection h5 { margin: 0.5em 0 0 1.5em; }
   .yapp-plaid .yapp-pill.yapp-sandbox { color: var(--warning, #b60); }
 </style>

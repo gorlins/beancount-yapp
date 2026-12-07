@@ -70,8 +70,10 @@ def test_link_update_and_remove(web: FlaskClient, plaid_client: PlaidClient) -> 
     assert item["error"] is None
     assert item["item"]["institution_id"] == INSTITUTION_ID
     assert item["item"]["institution_name"]
+    assert item["institution"]["institution_id"] == INSTITUTION_ID
+    assert item["institution"]["name"]
     assert item["accounts"]
-    assert all(a["account_id"] for a in item["accounts"])
+    assert all(a["account_id"] and a["balances"] for a in item["accounts"])
 
     assert PROFILE in ok(web.get(f"{BASE}/profiles"))["profiles"]
     again = web.post(f"{BASE}/exchange", json={"profile": PROFILE, "public_token": public_token})

@@ -47,8 +47,6 @@ PROFILE_PATTERN = re.compile(r"[A-Za-z0-9][A-Za-z0-9._-]{0,63}")
 UPDATE_ERROR_CODES = frozenset(
     {"ITEM_LOGIN_REQUIRED", "PENDING_EXPIRATION", "PENDING_DISCONNECT", "INVALID_UPDATED_USERNAME"}
 )
-#: Fields of each account shown on the page.
-ACCOUNT_FIELDS = ("account_id", "name", "official_name", "mask", "type", "subtype", "balances")
 
 #: Products Link can request for a new Item.
 PRODUCTS = frozenset(typing.get_args(typing.get_args(Products)[0]))
@@ -153,17 +151,21 @@ def check_profile(name: object) -> str:
 
 
 def item_summary(client: PlaidClient, profile: str) -> JSON:
-    """What the page shows about a profile: its Item, accounts and any error.
+    """What the page shows about a profile: its Item, institution, accounts, and any error.
 
+    The Item, its status, the institution, and the accounts are passed on as
+    Plaid sent them, with every field it set, for the page's details view.
     Plaid errors are reported in ``error`` rather than raised, so that a broken
     connection is shown (with ``needs_update`` when Link's update mode can fix
-    it) instead of failing the whole page.
+    it) instead of failing the whole page. The institution is extra: if it
+    can't be fetched, it is left out without an error.
     """
     out: JSON = {
         "profile": profile,
         "linked": False,
         "item": None,
         "status": None,
+        "institution": None,
         "accounts": [],
         "error": None,
         "needs_update": False,
@@ -180,12 +182,20 @@ def item_summary(client: PlaidClient, profile: str) -> JSON:
         out["item"] = response.get("item")
         out["status"] = response.get("status")
         out["error"] = (out["item"] or {}).get("error")
+        institution_id = (out["item"] or {}).get("institution_id")
+        if institution_id:
+            try:
+                institution = client.get_institution(institution_id)
+            except PlaidApiError:
+                pass
+            else:
+                out["institution"] = to_plain(institution).get("institution")
         try:
             accounts = to_plain(client.get_accounts(profile))["accounts"]
         except PlaidApiError as e:
             out["error"] = out["error"] or plaid_error(e)
         else:
-            out["accounts"] = [{k: a.get(k) for k in ACCOUNT_FIELDS} for a in accounts]
+            out["accounts"] = accounts
     code = (out["error"] or {}).get("error_code")
     out["needs_update"] = code in UPDATE_ERROR_CODES
     return out
