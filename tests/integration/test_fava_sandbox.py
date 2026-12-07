@@ -15,9 +15,6 @@ from typing import Any
 import pytest
 from fava.application import create_app
 from flask.testing import FlaskClient
-from plaid.model.products import Products
-from plaid.model.sandbox_item_reset_login_request import SandboxItemResetLoginRequest
-from plaid.model.sandbox_public_token_create_request import SandboxPublicTokenCreateRequest
 
 from beancount_yapp.client import PlaidClient
 from beancount_yapp.config import PlaidSettings
@@ -65,11 +62,9 @@ def test_link_update_and_remove(web: FlaskClient, plaid_client: PlaidClient) -> 
     assert token["link_token"].startswith("link-sandbox-")
 
     # What Plaid Link would return to the page after the user logs in.
-    public_token = plaid_client.api.sandbox_public_token_create(
-        SandboxPublicTokenCreateRequest(
-            institution_id=INSTITUTION_ID, initial_products=[Products("transactions")]
-        )
-    )["public_token"]
+    public_token = plaid_client.api.sandbox.create_public_token(
+        institution_id=INSTITUTION_ID, initial_products=["transactions"]
+    ).public_token
     item = ok(web.post(f"{BASE}/exchange", json={"profile": PROFILE, "public_token": public_token}))
     assert item["linked"] is True
     assert item["error"] is None
@@ -83,9 +78,7 @@ def test_link_update_and_remove(web: FlaskClient, plaid_client: PlaidClient) -> 
     assert again.status_code == 409
 
     # A broken login is reported, and update mode can fix it.
-    plaid_client.api.sandbox_item_reset_login(
-        SandboxItemResetLoginRequest(access_token=plaid_client.tokens.get(PROFILE))
-    )
+    plaid_client.api.sandbox.reset_item_login(access_token=plaid_client.tokens.get(PROFILE))
     item = ok(web.get(f"{BASE}/item", query_string={"profile": PROFILE}))
     assert item["needs_update"] is True
     update = ok(

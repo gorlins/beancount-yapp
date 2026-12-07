@@ -71,9 +71,7 @@ sandbox tests with the secrets of the `plaid-sandbox` GitHub environment.
   namespace level; Plaid API code lives in top-level modules (`client.py` ...).
   Keep `beancount_yapp/__init__.py` free of heavy imports (plaid-python is slow
   to import); import from the specific module instead.
-- `plaid-python` and `keyring` are core dependencies. `plaid-python` is capped
-  below 48, a rewritten SDK (Fern-generated, pydantic models, no `plaid.model`
-  or `plaid.api`) that the client, importers, and tests don't support yet. Optional extras:
+- `plaid-python` and `keyring` are core dependencies. Optional extras:
   `[fava]` (only imported inside `beancount_yapp.fava`) and `[dotenv]`
   (imported lazily in `config.py`; a missing install is ignored). Keep
   optional imports lazy so the rest of the package works without them.
@@ -91,8 +89,10 @@ sandbox tests with the secrets of the `plaid-sandbox` GitHub environment.
 - Never commit secrets, Plaid tokens, or real financial data.
 - Library code must not prompt or print; interactive behavior (getpass,
   confirmations) lives in `cli.py`. Plaid calls go through `PlaidClient`, which
-  takes an injectable `PlaidApi` and `TokenStore` so tests can use
-  `MagicMock`/`MemoryTokenStore` (see `tests/conftest.py`).
+  takes an injectable `plaid.Plaid` client and `TokenStore` so tests can use
+  `MagicMock`/`MemoryTokenStore` (see `tests/conftest.py`, which also builds
+  plaid-python errors and pagers). Build test responses with
+  `construct_type(type_=..., object_=...)`, the way the SDK parses them.
 - Downloaded files are (nearly) raw Plaid JSON responses: one file per Plaid
   account and per response page, named
   `<YYYY-MM-DDTHHMMSSZ>.<account label>.<kind>.<page>.json` (`kind`:

@@ -20,18 +20,18 @@ exchanged on the server and the access token goes straight to the keyring.
 
 from __future__ import annotations
 
-import json
 import re
+import typing
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass, fields
 from functools import cached_property, wraps
 from http import HTTPStatus
 from typing import TYPE_CHECKING, Any
 
-import plaid
 from fava.ext import ExtensionConfigError, FavaExtensionBase, extension_endpoint
 from flask import Response, jsonify, request
-from plaid.model.products import Products
+from plaid import PlaidError, Products
+from plaid.core.api_error import ApiError as PlaidApiError
 
 from ..client import PlaidClient
 from ..config import ConfigError, PlaidSettings
@@ -51,7 +51,7 @@ UPDATE_ERROR_CODES = frozenset(
 ACCOUNT_FIELDS = ("account_id", "name", "official_name", "mask", "type", "subtype", "balances")
 
 #: Products Link can request for a new Item.
-PRODUCTS = frozenset(str(v) for v in Products.allowed_values[("value",)].values())
+PRODUCTS = frozenset(typing.get_args(typing.get_args(Products)[0]))
 
 JSON = dict[str, Any]
 
@@ -66,16 +66,16 @@ class ApiError(Exception):
         self.extra = extra
 
 
-def plaid_error(exc: plaid.ApiException) -> JSON:
-    """Plaid's error object (``error_code``, ``error_message``, ...) from an API exception."""
-    try:
-        body = json.loads(exc.body or "")
-    except (TypeError, ValueError):
-        body = None
-    if not isinstance(body, dict):
-        return {"error_code": None, "error_message": str(exc.reason or exc)}
-    keys = ("error_type", "error_code", "error_message", "display_message")
-    return {k: body.get(k) for k in keys}
+def plaid_error(exc: PlaidApiError) -> JSON:
+    """Plaid's error object (``error_code``, ``error_message``, ...) from an API error."""
+    if isinstance(exc.body, PlaidError):
+        return {
+            "error_type": exc.body.error_type,
+            "error_code": exc.body.error_code,
+            "error_message": exc.body.error_message,
+            "display_message": exc.body.display_message,
+        }
+    return {"error_code": None, "error_message": str(exc.body or exc)}
 
 
 def _problem(status: HTTPStatus, detail: str, **extra: Any) -> Response:
@@ -105,7 +105,7 @@ def _endpoint(
                 return _problem(HTTPStatus.NOT_FOUND, str(e))
             except ConfigError as e:
                 return _problem(HTTPStatus.SERVICE_UNAVAILABLE, str(e))
-            except plaid.ApiException as e:
+            except PlaidApiError as e:
                 err = plaid_error(e)
                 detail = err.get("display_message") or err.get("error_message") or str(e)
                 return _problem(HTTPStatus.BAD_GATEWAY, f"Plaid: {detail}", plaid_error=err)
@@ -173,7 +173,7 @@ def item_summary(client: PlaidClient, profile: str) -> JSON:
         return out
     try:
         response = to_plain(client.get_item(profile))
-    except plaid.ApiException as e:
+    except PlaidApiError as e:
         out["error"] = plaid_error(e)
     else:
         out["linked"] = True
@@ -182,7 +182,7 @@ def item_summary(client: PlaidClient, profile: str) -> JSON:
         out["error"] = (out["item"] or {}).get("error")
         try:
             accounts = to_plain(client.get_accounts(profile))["accounts"]
-        except plaid.ApiException as e:
+        except PlaidApiError as e:
             out["error"] = out["error"] or plaid_error(e)
         else:
             out["accounts"] = [{k: a.get(k) for k in ACCOUNT_FIELDS} for a in accounts]

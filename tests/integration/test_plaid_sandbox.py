@@ -12,16 +12,16 @@ import json
 from pathlib import Path
 from typing import Any
 
-import plaid
 import pytest
 from beancount import loader
 from beancount.core import data
 from beancount.parser import printer
 from beangulp import extract
-from plaid import model_utils
-from plaid.model.investments_transactions_get_response import InvestmentsTransactionsGetResponse
-from plaid.model.transactions_get_response import TransactionsGetResponse
-from plaid.model.transactions_sync_response import TransactionsSyncResponse
+from plaid import (
+    InvestmentsTransactionsGetResponse,
+    TransactionsGetResponse,
+    TransactionsSyncResponse,
+)
 
 from beancount_yapp.categories import CategoryMapper
 from beancount_yapp.cli import main
@@ -60,14 +60,7 @@ def assert_plaid_shape(path: Path) -> None:
     doc = load(path)
     assert set(ADDED_KEYS) <= doc.keys()
     raw = {k: v for k, v in doc.items() if k not in ADDED_KEYS}
-    model_utils.validate_and_convert_types(
-        copy.deepcopy(raw),
-        (MODELS[kind_of(path)],),
-        ["received_data"],
-        True,
-        True,
-        configuration=plaid.Configuration(),
-    )
+    MODELS[kind_of(path)].model_validate(copy.deepcopy(raw))
 
 
 def beancount_account(account: dict[str, Any]) -> str:

@@ -2,22 +2,25 @@
 
 from __future__ import annotations
 
-import json
 from collections.abc import Iterator
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Any
 from unittest.mock import MagicMock
 
-import plaid
 import pytest
 from fava.application import create_app
 from flask import Flask
 from flask.testing import FlaskClient
+from plaid import AccountsGetResponse, ItemGetResponse
+from plaid.core.unchecked_base_model import construct_type
 
 from beancount_yapp.client import PlaidClient
 from beancount_yapp.fava import PlaidLink
 from beancount_yapp.fava.link import LinkSettings
 from beancount_yapp.tokens import MemoryTokenStore
+
+from .conftest import api_error
 
 BASE = "/test/extension/PlaidLink"
 
@@ -51,10 +54,8 @@ ACCOUNTS = {
 }
 
 
-def api_error(code: str, message: str = "oops", status: int = 400) -> plaid.ApiException:
-    e = plaid.ApiException(status=status, reason="Bad Request")
-    e.body = json.dumps({"error_type": "ITEM_ERROR", "error_code": code, "error_message": message})
-    return e
+def item_response(item: dict[str, Any], status: Any = None) -> ItemGetResponse:
+    return construct_type(type_=ItemGetResponse, object_={"item": item, "status": status})
 
 
 def make_app(tmp_path: Path, config: str = "{'profiles': ['listed']}") -> Flask:
@@ -73,11 +74,11 @@ def extension(app: Flask) -> PlaidLink:
 
 @pytest.fixture
 def api() -> MagicMock:
-    api = MagicMock(name="PlaidApi")
-    api.item_get.return_value = ITEM
-    api.accounts_get.return_value = ACCOUNTS
-    api.link_token_create.return_value = {"link_token": "link-1"}
-    api.item_public_token_exchange.return_value = {"access_token": "access-new"}
+    api = MagicMock(name="Plaid")
+    api.item.get.return_value = construct_type(type_=ItemGetResponse, object_=ITEM)
+    api.accounts.get.return_value = construct_type(type_=AccountsGetResponse, object_=ACCOUNTS)
+    api.link.create_token.return_value = SimpleNamespace(link_token="link-1")
+    api.item.exchange_public_token.return_value = SimpleNamespace(access_token="access-new")
     return api
 
 
@@ -159,11 +160,10 @@ def test_item_summary(web: FlaskClient) -> None:
 
 
 def test_item_needing_update(web: FlaskClient, api: MagicMock) -> None:
-    api.item_get.return_value = {
-        "item": {**ITEM["item"], "error": {"error_code": "ITEM_LOGIN_REQUIRED"}},
-        "status": None,
-    }
-    api.accounts_get.side_effect = api_error("ITEM_LOGIN_REQUIRED")
+    api.item.get.return_value = item_response(
+        {**ITEM["item"], "error": {"error_code": "ITEM_LOGIN_REQUIRED"}}
+    )
+    api.accounts.get.side_effect = api_error("ITEM_LOGIN_REQUIRED")
     data = web.get(f"{BASE}/item", query_string={"profile": "bank"}).json
     assert data is not None
     assert data["linked"] is True
@@ -172,7 +172,7 @@ def test_item_needing_update(web: FlaskClient, api: MagicMock) -> None:
 
 
 def test_item_plaid_error(web: FlaskClient, api: MagicMock) -> None:
-    api.item_get.side_effect = api_error("INVALID_ACCESS_TOKEN", "bad token")
+    api.item.get.side_effect = api_error("INVALID_ACCESS_TOKEN", "bad token")
     data = web.get(f"{BASE}/item", query_string={"profile": "bank"}).json
     assert data is not None
     assert data["linked"] is False
@@ -185,7 +185,7 @@ def test_item_without_token(web: FlaskClient, api: MagicMock) -> None:
     assert data is not None
     assert data["linked"] is False
     assert "No access token" in data["error"]["error_message"]
-    api.item_get.assert_not_called()
+    api.item.get.assert_not_called()
 
 
 def test_item_needs_profile(web: FlaskClient) -> None:
@@ -198,8 +198,7 @@ def test_item_needs_profile(web: FlaskClient) -> None:
 def test_link_token_new(web: FlaskClient, api: MagicMock) -> None:
     res = post(web, "link_token", {"products": ["investments"]})
     assert res.json == {"link_token": "link-1"}
-    (req,), _ = api.link_token_create.call_args
-    assert [str(p) for p in req.products] == ["investments"]
+    assert api.link.create_token.call_args.kwargs["products"] == ["investments"]
 
 
 def test_link_token_bad_product(web: FlaskClient) -> None:
@@ -211,9 +210,9 @@ def test_link_token_bad_product(web: FlaskClient) -> None:
 
 def test_link_token_update(web: FlaskClient, api: MagicMock) -> None:
     post(web, "link_token", {"update_profile": "bank", "account_selection": True})
-    (req,), _ = api.link_token_create.call_args
-    assert req.access_token == "access-1"
-    assert req.update.account_selection_enabled is True
+    call = api.link.create_token.call_args.kwargs
+    assert call["access_token"] == "access-1"
+    assert call["update"] == {"account_selection_enabled": True}
 
 
 def test_link_token_update_unknown_profile(web: FlaskClient) -> None:
@@ -222,7 +221,7 @@ def test_link_token_update_unknown_profile(web: FlaskClient) -> None:
 
 
 def test_link_token_plaid_error(web: FlaskClient, api: MagicMock) -> None:
-    api.link_token_create.side_effect = api_error("INVALID_FIELD", "bad field")
+    api.link.create_token.side_effect = api_error("INVALID_FIELD", "bad field")
     res = post(web, "link_token", {})
     assert res.status_code == 502
     assert res.json is not None
@@ -239,8 +238,7 @@ def test_exchange_stores_token(web: FlaskClient, api: MagicMock, tokens: MemoryT
     res = post(web, "exchange", {"profile": "new-bank", "public_token": "public-1"})
     assert res.status_code == 200
     assert tokens.get("new-bank") == "access-new"
-    (req,), _ = api.item_public_token_exchange.call_args
-    assert req.public_token == "public-1"
+    api.item.exchange_public_token.assert_called_once_with(public_token="public-1")
     assert res.json is not None
     assert res.json["profile"] == "new-bank"
     assert res.json["linked"] is True
@@ -252,7 +250,7 @@ def test_exchange_refuses_existing_profile(
     res = post(web, "exchange", {"profile": "bank", "public_token": "public-1"})
     assert res.status_code == 409
     assert tokens.get("bank") == "access-1"
-    api.item_public_token_exchange.assert_not_called()
+    api.item.exchange_public_token.assert_not_called()
 
 
 @pytest.mark.parametrize("profile", ["", "-x", "has space", "a/b", "__yapp_profiles__", 3])
@@ -268,13 +266,13 @@ def test_exchange_needs_public_token(web: FlaskClient) -> None:
 def test_remove(web: FlaskClient, api: MagicMock, tokens: MemoryTokenStore) -> None:
     res = post(web, "remove", {"profile": "bank"})
     assert res.json == {"removed": "bank"}
-    api.item_remove.assert_called_once()
+    api.item.remove.assert_called_once()
     assert tokens.get("bank") is None
 
 
 def test_remove_unknown(web: FlaskClient, api: MagicMock) -> None:
     assert post(web, "remove", {"profile": "listed"}).status_code == 404
-    api.item_remove.assert_not_called()
+    api.item.remove.assert_not_called()
 
 
 def test_get_not_allowed_for_changes(web: FlaskClient) -> None:

@@ -17,10 +17,8 @@ import time
 from collections.abc import Callable, Iterator
 from typing import Any, TypeVar
 
-import plaid
 import pytest
-from plaid.model.products import Products
-from plaid.model.sandbox_public_token_create_request import SandboxPublicTokenCreateRequest
+from plaid.core.api_error import ApiError
 
 from beancount_yapp.client import PlaidClient, plaid_error_code
 from beancount_yapp.config import ENV_CLIENT_ID, ENV_SECRET, PlaidSettings
@@ -43,7 +41,7 @@ def retry_not_ready(call: Callable[[], T], timeout: float = READY_TIMEOUT) -> T:
     while True:
         try:
             return call()
-        except plaid.ApiException as e:
+        except ApiError as e:
             if plaid_error_code(e) != "PRODUCT_NOT_READY" or time.monotonic() > deadline:
                 raise
         time.sleep(delay)
@@ -62,13 +60,10 @@ def sandbox_settings() -> PlaidSettings:
 def sandbox_client(sandbox_settings: PlaidSettings) -> Iterator[PlaidClient]:
     """A client with a fresh sandbox Item (transactions + investments) under :data:`PROFILE`."""
     client = PlaidClient(settings=sandbox_settings, tokens=MemoryTokenStore())
-    response = client.api.sandbox_public_token_create(
-        SandboxPublicTokenCreateRequest(
-            institution_id=INSTITUTION_ID,
-            initial_products=[Products("transactions"), Products("investments")],
-        )
+    response = client.api.sandbox.create_public_token(
+        institution_id=INSTITUTION_ID, initial_products=["transactions", "investments"]
     )
-    client.exchange_public_token(PROFILE, response["public_token"])
+    client.exchange_public_token(PROFILE, response.public_token)
     try:
         wait_for_transactions(client)
         yield client
@@ -82,10 +77,10 @@ def wait_for_transactions(client: PlaidClient) -> None:
     delay = 1.0
     while True:
         page: Any = next(client.iter_sync_pages(PROFILE))
-        if str(page["transactions_update_status"]) == "HISTORICAL_UPDATE_COMPLETE":
+        if page.transactions_update_status == "HISTORICAL_UPDATE_COMPLETE":
             return
         if time.monotonic() > deadline:
-            pytest.fail(f"sandbox transactions not ready: {page['transactions_update_status']}")
+            pytest.fail(f"sandbox transactions not ready: {page.transactions_update_status}")
         time.sleep(delay)
         delay = min(delay * 2, 15.0)
 
