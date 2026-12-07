@@ -137,8 +137,9 @@ transaction are kept as `plaid_`-prefixed metadata, with nested objects
 flattened (`plaid_location_city`, `plaid_pf_detailed`, `plaid_payment_channel`,
 ...). Fields that describe the account or Plaid rather than the transaction,
 or that repeat other metadata, are left out: `plaid_account_owner`,
-`plaid_running_balance`, `plaid_website`, `plaid_pf_version`, and
-`plaid_transaction_type` (deprecated by Plaid for `plaid_payment_channel`). Pass `ignore_meta` to leave out more; its
+`plaid_running_balance`, `plaid_website`, and `plaid_pf_version`.
+`plaid_transaction_type`, deprecated by Plaid, is kept only when
+`plaid_payment_channel`, which replaces it, is missing. Pass `ignore_meta` to leave out more; its
 keys may be glob patterns:
 
 ```python

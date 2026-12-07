@@ -47,10 +47,15 @@ IGNORED_META = frozenset(
         "plaid_website",
         # The version of Plaid's category taxonomy, not part of the category.
         "plaid_pf_version",
-        # Deprecated by Plaid in favor of ``payment_channel``.
-        "plaid_transaction_type",
     }
 )
+
+#: Deprecated metadata, set only when its replacement is missing (see
+#: ``PlaidImporter.superseded_meta``).
+SUPERSEDED_META = {
+    # Plaid deprecated transaction_type in favor of payment_channel.
+    "plaid_transaction_type": "plaid_payment_channel",
+}
 
 CategoryFn = Callable[[str, str], str]
 
@@ -74,6 +79,7 @@ class PlaidTransactionImporter(PlaidImporter):
 
     item_fields: ClassVar[tuple[str, ...]] = ("transactions", "added", "modified")
     ignored_meta: ClassVar[frozenset[str]] = IGNORED_META
+    superseded_meta: ClassVar[Mapping[str, str]] = SUPERSEDED_META
 
     def __init__(
         self,

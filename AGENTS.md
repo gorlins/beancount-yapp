@@ -112,8 +112,9 @@ sandbox tests with the secrets of the `plaid-sandbox` GitHub environment.
   (beancount metadata values are scalars, so nested Plaid objects are
   flattened; see `item_metadata` in `importers/base.py`). Only fields about
   the transaction itself belong there: an importer's `ignored_meta` lists the
-  account-level, Plaid-internal, deprecated, or duplicate ones it leaves out,
-  and users add more with `ignore_meta`.
+  account-level, Plaid-internal, or duplicate ones it leaves out, and users
+  add more with `ignore_meta`. Deprecated fields go in `superseded_meta`
+  instead, so they are kept when older files lack their replacement.
 - When adding a dependency, use `uv add` (or `uv add --optional <extra>` /
   `uv add --dev`) so `pyproject.toml` and `uv.lock` stay in sync.
 

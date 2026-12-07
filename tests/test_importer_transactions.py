@@ -182,6 +182,12 @@ def test_extract_skips_ignored_meta(tmp_path: Path) -> None:
         "plaid_pf_detailed",
     }
 
+    # A deprecated field is kept when the field replacing it is missing.
+    del t["payment_channel"]
+    old_path = write(tmp_path, "old.json", get_doc(transactions=[t]))
+    (old,) = PlaidTransactionImporter(ACCOUNT, ACCT_ID, balance=False).extract(old_path, [])
+    assert old.meta["plaid_transaction_type"] == "place"
+
     imp = PlaidTransactionImporter(
         ACCOUNT,
         ACCT_ID,

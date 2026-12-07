@@ -108,6 +108,11 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
     #: change the defaults; pass ``ignore_meta`` to add to them.
     ignored_meta: ClassVar[frozenset[str]] = frozenset()
 
+    #: Deprecated metadata keys mapped to the keys replacing them: a deprecated
+    #: key is left out only when its replacement is set, so files from before
+    #: the replacement existed keep the information.
+    superseded_meta: ClassVar[Mapping[str, str]] = {}
+
     #: Top-level response keys holding this importer's items; a file is only
     #: identified if it has at least one of them.
     item_fields: ClassVar[tuple[str, ...]] = ()
@@ -245,8 +250,13 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         )
 
     def filter_meta(self, meta: Mapping[str, Any]) -> dict[str, Any]:
-        """``meta`` without the keys :meth:`is_ignored_meta` rejects."""
-        return {k: v for k, v in meta.items() if not self.is_ignored_meta(k)}
+        """``meta`` without the keys :meth:`is_ignored_meta` rejects, and without
+        keys in :attr:`superseded_meta` whose replacement is set."""
+        return {
+            k: v
+            for k, v in meta.items()
+            if not self.is_ignored_meta(k) and self.superseded_meta.get(k) not in meta
+        }
 
     def account_data(self, doc: Mapping[str, Any]) -> Mapping[str, Any] | None:
         """This importer's entry in the response's ``accounts`` list."""
