@@ -16,6 +16,18 @@ and *Link a brokerage* open Plaid Link for a new Item (`transactions` or
 `investments`); afterwards you name the profile and Fava exchanges the public
 token and stores the access token in the keyring, with no copying.
 
+Expand an account (▸) for every field Plaid's `/accounts/get` reports about
+it, such as its official name, all balances (available, current, limit, and
+currency), holder category, and persistent account id. *Connection details*
+shows the Item from `/item/get` (its products, consent, and any error), its
+sync status, and the institution from `/institutions/get_by_id` (its URL,
+routing numbers, OAuth support, and health), whose logo also appears next to
+the profile name. Balances are the ones Plaid last fetched, not a real-time
+`/accounts/balance/get`, which Plaid bills per call. Fields Plaid leaves unset
+aren't shown.
+
+![An account and a connection expanded](images/plaid-link-details.png)
+
 ![Naming a newly linked institution](images/plaid-link-save.png)
 
 The suggested profile name comes from the institution's name; an existing

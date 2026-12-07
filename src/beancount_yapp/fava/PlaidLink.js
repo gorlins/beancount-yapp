@@ -86,6 +86,48 @@ function formatBalance(balances) {
   return `${balances.current} ${currency}`.trim();
 }
 
+/**
+ * Flatten a Plaid object into label/value rows for a details list: nested
+ * objects become dotted labels, lists of scalars are joined, and unset (null
+ * or empty) fields are left out.
+ * @param {any} value
+ * @param {string} [prefix]
+ * @returns {[string, string][]}
+ */
+function flatten(value, prefix = "") {
+  if (value == null || value === "") return [];
+  if (Array.isArray(value)) {
+    if (!value.length) return [];
+    if (value.every((v) => v == null || typeof v !== "object")) {
+      return [[prefix, value.filter((v) => v != null).join(", ")]];
+    }
+    return value.flatMap((v, i) => flatten(v, `${prefix}[${i}]`));
+  }
+  if (typeof value === "object") {
+    return Object.entries(value).flatMap(([k, v]) => flatten(v, prefix ? `${prefix}.${k}` : k));
+  }
+  return [[prefix, String(value)]];
+}
+
+/**
+ * A definition list of every field Plaid set on an object.
+ * @param {any} value
+ * @param {string[]} [skip] top-level fields to leave out
+ */
+function detailsList(value, skip = []) {
+  const list = el("dl", null, { class: "yapp-details" });
+  const fields = Object.fromEntries(
+    Object.entries(value ?? {}).filter(([k]) => !skip.includes(k)),
+  );
+  for (const [label, text] of flatten(fields)) {
+    list.append(el("dt", label));
+    const dd = el("dd");
+    dd.append(el("code", text));
+    list.append(dd);
+  }
+  return list;
+}
+
 /** @param {any} ctx Fava's extension context, with `ctx.api` for the endpoints. */
 function page(ctx) {
   const root = document.querySelector(".yapp-plaid");
@@ -185,8 +227,18 @@ function page(ctx) {
   function renderItem(summary) {
     const section = el("section", null, { "data-profile": summary.profile });
     const item = summary.item ?? {};
+    const institution = summary.institution ?? {};
     const title = el("h4", summary.profile);
-    if (item.institution_name) title.append(` — ${item.institution_name}`);
+    const institutionName = item.institution_name || institution.name;
+    if (institutionName) title.append(` — ${institutionName}`);
+    if (institution.logo) {
+      const logo = el("img", null, {
+        src: `data:image/png;base64,${institution.logo}`,
+        alt: "",
+        class: "yapp-logo",
+      });
+      title.prepend(logo);
+    }
     section.append(title);
 
     const status = el("p");
@@ -209,25 +261,53 @@ function page(ctx) {
     if (summary.accounts.length) {
       const table = el("table");
       const head = el("tr");
-      for (const h of ["Account", "Type", "Balance", "Account id"]) head.append(el("th", h));
+      for (const h of ["", "Account", "Type", "Balance", "Account id"]) head.append(el("th", h));
       table.append(el("thead"));
       table.tHead?.append(head);
       const body = el("tbody");
       for (const a of summary.accounts) {
         const row = el("tr");
+        const toggle = el("button", "▸", {
+          type: "button",
+          class: "yapp-toggle",
+          "aria-expanded": "false",
+          "aria-label": `Details for ${accountLabel(a)}`,
+        });
+        const toggleCell = el("td");
+        toggleCell.append(toggle);
+        row.append(toggleCell);
         row.append(el("td", accountLabel(a)));
         row.append(el("td", [a.type, a.subtype].filter(Boolean).join(" / ")));
         row.append(el("td", formatBalance(a.balances), { class: "num" }));
         const id = el("td");
         id.append(el("code", a.account_id));
         row.append(id);
-        body.append(row);
+        const detailsRow = el("tr", null, { class: "yapp-details-row" });
+        detailsRow.hidden = true;
+        const detailsCell = el("td", null, { colspan: "5" });
+        detailsCell.append(detailsList(a));
+        detailsRow.append(detailsCell);
+        toggle.addEventListener("click", () => {
+          detailsRow.hidden = !detailsRow.hidden;
+          toggle.textContent = detailsRow.hidden ? "▸" : "▾";
+          toggle.setAttribute("aria-expanded", String(!detailsRow.hidden));
+        });
+        body.append(row, detailsRow);
       }
       table.append(body);
       section.append(table);
     }
 
     if (summary.linked) {
+      const connection = el("details", null, { class: "yapp-connection" });
+      connection.append(el("summary", "Connection details"));
+      connection.append(el("h5", "Item"), detailsList(item));
+      if (summary.status) connection.append(el("h5", "Status"), detailsList(summary.status));
+      if (summary.institution) {
+        connection.append(el("h5", "Institution"), detailsList(institution, ["logo"]));
+      }
+      section.append(connection);
+
       const actions = el("p", null, { class: "yapp-actions" });
       const updateButton = el("button", "Update", { type: "button" });
       updateButton.title = "Re-authenticate this connection in Plaid Link";
