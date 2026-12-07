@@ -278,6 +278,39 @@ def test_deduplicate_by_plaid_id(imp: PlaidTransactionImporter, get_file: str) -
     assert new[1].meta[DUPLICATE] is old
 
 
+def test_deduplicate_keeps_lookalike_with_different_plaid_id(tmp_path: Path) -> None:
+    imp = PlaidTransactionImporter(ACCOUNT, ACCT_ID, categorize=CategoryMapper(), balance=False)
+    # Two dinners at the same place two days apart, a few cents different.
+    first = write(
+        tmp_path,
+        "a.json",
+        {"accounts": [account()], "transactions": [txn("t-1", "2025-03-01", 20.10)]},
+    )
+    second = write(
+        tmp_path,
+        "b.json",
+        {"accounts": [account()], "transactions": [txn("t-2", "2025-03-03", 20.40)]},
+    )
+    (old,) = imp.extract(first, [])
+    (new,) = imp.extract(second, [])
+    imp.deduplicate([new], [old])
+    assert DUPLICATE not in new.meta
+
+
+def test_deduplicate_heuristic_matches_entry_without_plaid_id(tmp_path: Path) -> None:
+    imp = PlaidTransactionImporter(ACCOUNT, ACCT_ID, categorize=CategoryMapper(), balance=False)
+    doc = {"accounts": [account()], "transactions": [txn("t-1", "2025-03-01", 20.10)]}
+    (new,) = imp.extract(write(tmp_path, "a.json", doc), [])
+    # The same purchase, imported earlier from a CSV statement and posted a day later.
+    (csv_entry,) = imp.extract(write(tmp_path, "b.json", doc), [])
+    csv_entry = csv_entry._replace(
+        date=datetime.date(2025, 3, 2),
+        meta={k: v for k, v in csv_entry.meta.items() if k != "plaid_id"},
+    )
+    imp.deduplicate([new], [csv_entry])
+    assert new.meta[DUPLICATE] is csv_entry
+
+
 def test_deduplicate_balance_by_account_and_date(
     imp: PlaidTransactionImporter, get_file: str
 ) -> None:

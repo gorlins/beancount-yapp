@@ -167,7 +167,12 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         """Mark duplicates exactly where possible, then apply beangulp's heuristic.
 
         * Transactions match on ``plaid_id`` metadata, which catches re-downloads
-          and overlapping date ranges.
+          and overlapping date ranges. A transaction with a ``plaid_id`` is never
+          matched by the heuristic to one that has a different ``plaid_id``: Plaid
+          says they are different transactions, however alike they look (say,
+          two similar purchases at the same shop a day or two apart). The
+          heuristic still matches it to entries without one, such as those
+          imported from a CSV statement.
         * Balance assertions match on account and date, since every page of a
           download (and every download that day) carries the same balance, or
           on account and ``plaid_as_of``, so an assertion whose date was edited
@@ -203,7 +208,18 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
                 entry.meta[DUPLICATE] = target
             else:
                 remaining.append(entry)
-        super().deduplicate(remaining, existing)
+        # Any existing plaid_id left to match differs from the new entry's own.
+        with_id = [e for e in remaining if (e.meta or {}).get(PLAID_ID)]
+        without_id = [e for e in remaining if not (e.meta or {}).get(PLAID_ID)]
+        if with_id:
+            unidentified = [
+                e
+                for e in existing
+                if not (isinstance(e, data.Transaction) and e.meta and PLAID_ID in e.meta)
+            ]
+            super().deduplicate(with_id, unidentified)
+        if without_id:
+            super().deduplicate(without_id, existing)
 
     # --- shared helpers -------------------------------------------------------
 
