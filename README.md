@@ -186,12 +186,13 @@ put them under a transfer parent:
 ### Opening the category accounts
 
 Plaid publishes its personal finance category taxonomy as a CSV:
-[pfc-taxonomy-all.csv](https://plaid.com/documents/pfc-taxonomy-all.csv). It
-isn't bundled here; download it, then print an `open` directive for every
+[pfc-taxonomy-all.csv](https://plaid.com/documents/pfc-taxonomy-all.csv).
+`bean-yapp categories` downloads it and prints an `open` directive for every
 account the default `CategoryMapper` maps a category to:
 
 ```bash
-bean-yapp categories pfc-taxonomy-all.csv -o categories.beancount
+bean-yapp categories -o categories.beancount
+bean-yapp categories pfc-taxonomy-all.csv -o categories.beancount  # from a saved copy
 ```
 
 Each directive carries Plaid's code (`plaid_pfc`), description
@@ -223,7 +224,7 @@ mapper = CategoryMapper(
     }
 )
 with open("categories.beancount", "w") as f:
-    printer.print_entries(open_entries(read_taxonomy("pfc-taxonomy-all.csv"), mapper), file=f)
+    printer.print_entries(open_entries(read_taxonomy(), mapper), file=f)
 ```
 
 Use the same mapper for the importers' `categorize=`, so imported postings land

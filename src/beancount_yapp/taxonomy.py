@@ -2,7 +2,8 @@
 
 Plaid publishes its personal finance category (PFC) taxonomy as a CSV
 (https://plaid.com/documents/pfc-taxonomy-all.csv). :func:`read_taxonomy` reads
-it and :func:`open_entries` turns it into one ``open`` directive per account a
+it, downloading it from there by default, and :func:`open_entries` turns it
+into one ``open`` directive per account a
 :class:`~beancount_yapp.categories.CategoryMapper` produces, with Plaid's
 description and icon as metadata, so a ledger can declare every category
 account up front.
@@ -12,7 +13,9 @@ from __future__ import annotations
 
 import csv
 import datetime
+import io
 import os
+import urllib.request
 from collections.abc import Callable, Iterable
 from dataclasses import dataclass
 from typing import TextIO
@@ -23,6 +26,9 @@ from .categories import CategoryMapper
 
 #: Where Plaid publishes the taxonomy CSV that :func:`read_taxonomy` reads.
 TAXONOMY_URL = "https://plaid.com/documents/pfc-taxonomy-all.csv"
+
+#: Seconds to wait for Plaid's server when downloading the taxonomy.
+DOWNLOAD_TIMEOUT = 30
 
 #: Plaid's icon for a primary category, by primary code.
 ICON_URL = "https://plaid-category-icons.plaid.com/PFC_{primary}.png"
@@ -45,12 +51,17 @@ class TaxonomyRow:
     v1_detailed: str = ""
 
 
-def read_taxonomy(source: str | os.PathLike[str] | TextIO) -> list[TaxonomyRow]:
-    """Read Plaid's PFC taxonomy CSV from a path or a text stream.
+def read_taxonomy(source: str | os.PathLike[str] | TextIO = TAXONOMY_URL) -> list[TaxonomyRow]:
+    """Read Plaid's PFC taxonomy CSV from a URL, a path, or a text stream.
 
-    Rows are returned as they are, notes included; :func:`open_entries` skips
-    rows without a description.
+    By default it is downloaded from :data:`TAXONOMY_URL`. Rows are returned as
+    they are, notes included; :func:`open_entries` skips rows without a
+    description.
     """
+    if isinstance(source, str) and source.startswith(("https://", "http://")):
+        with urllib.request.urlopen(source, timeout=DOWNLOAD_TIMEOUT) as response:
+            text = response.read().decode("utf-8-sig")
+        return read_taxonomy(io.StringIO(text, newline=""))
     if isinstance(source, str | os.PathLike):
         with open(source, newline="", encoding="utf-8-sig") as f:
             return read_taxonomy(f)

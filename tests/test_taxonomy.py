@@ -1,12 +1,13 @@
 import datetime
 import io
+import urllib.request
 from pathlib import Path
 
 import pytest
 
 from beancount_yapp.categories import CategoryMapper
 from beancount_yapp.cli import main
-from beancount_yapp.taxonomy import TaxonomyRow, open_entries, read_taxonomy
+from beancount_yapp.taxonomy import TAXONOMY_URL, TaxonomyRow, open_entries, read_taxonomy
 
 # A made-up excerpt in the shape of Plaid's pfc-taxonomy-all.csv, note row included.
 CSV = """\
@@ -87,3 +88,31 @@ def test_cli_categories(tmp_path: Path, capsys: pytest.CaptureFixture[str]) -> N
     target = tmp_path / "accounts.beancount"
     assert main(["categories", str(path), "-o", str(target), "--include-transfers"]) == 0
     assert "2000-01-01 open Assets:Transfers:Savings" in target.read_text(encoding="utf-8")
+
+
+class _Response(io.BytesIO):
+    """A stand-in for urlopen's response: bytes, as a context manager."""
+
+
+def test_read_taxonomy_downloads_by_default(
+    rows: list[TaxonomyRow], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    requested = []
+
+    def urlopen(url: str, timeout: float) -> _Response:
+        requested.append(url)
+        return _Response(("﻿" + CSV).encode("utf-8"))
+
+    monkeypatch.setattr(urllib.request, "urlopen", urlopen)
+    assert read_taxonomy() == rows
+    assert requested == [TAXONOMY_URL]
+
+
+def test_cli_categories_downloads_by_default(
+    monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setattr(
+        urllib.request, "urlopen", lambda url, timeout: _Response(CSV.encode("utf-8"))
+    )
+    assert main(["categories"]) == 0
+    assert "open Expenses:FoodAndDrink:Groceries" in capsys.readouterr().out

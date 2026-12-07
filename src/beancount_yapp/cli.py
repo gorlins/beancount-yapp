@@ -195,11 +195,18 @@ def build_parser() -> argparse.ArgumentParser:
         description=(
             "Print an open directive for every account Plaid's personal finance "
             "categories map to with the default CategoryMapper, with each category's "
-            f"description and icon as metadata. TAXONOMY is Plaid's CSV ({TAXONOMY_URL}). "
+            "description and icon as metadata. TAXONOMY is Plaid's CSV, a file or URL; "
+            f"by default it is downloaded from {TAXONOMY_URL}. "
             "Use beancount_yapp.taxonomy.open_entries from Python for your own hierarchy."
         ),
     )
-    p.add_argument("taxonomy", metavar="TAXONOMY.csv", help="Plaid's PFC taxonomy CSV")
+    p.add_argument(
+        "taxonomy",
+        nargs="?",
+        default=TAXONOMY_URL,
+        metavar="TAXONOMY",
+        help="Plaid's PFC taxonomy CSV, a file or URL (default: download it from Plaid)",
+    )
     p.add_argument("-o", "--output", default="-", help="output file (default: stdout)")
     p.add_argument(
         "--date",
