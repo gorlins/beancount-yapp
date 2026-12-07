@@ -129,6 +129,9 @@ python import.py extract downloads/ -e ledger.beancount
 
 Transactions carry `plaid_id` metadata, so re-downloads and overlapping ranges
 are marked as duplicates; repeated balance assertions (one per page) are too.
+beangulp's fuzzy match (close date and amount) only pairs a transaction with
+entries that have no `plaid_id`, such as ones imported from a CSV statement, so
+two similar purchases a day or two apart are both kept.
 Pending transactions are skipped. Every other non-empty field Plaid returns is
 kept as `plaid_`-prefixed metadata, with nested objects flattened
 (`plaid_location_city`, `plaid_pf_detailed`, `plaid_payment_channel`, ...);
