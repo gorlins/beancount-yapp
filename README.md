@@ -135,12 +135,10 @@ two similar purchases a day or two apart are both kept.
 Pending transactions are skipped. The non-empty fields Plaid returns about each
 transaction are kept as `plaid_`-prefixed metadata, with nested objects
 flattened (`plaid_location_city`, `plaid_pf_detailed`, `plaid_payment_channel`,
-...); `plaid_payee` is a best guess at the payee from the merchant or
-counterparty. Fields that describe the account or Plaid rather than the
-transaction, or that repeat other metadata, are left out: `plaid_account_owner`,
-`plaid_running_balance`, `plaid_merchant_name` (the same as `plaid_payee`),
-`plaid_website`, `plaid_pf_version`, and `plaid_transaction_type` (deprecated by
-Plaid for `plaid_payment_channel`). Pass `ignore_meta` to leave out more; its
+...). Fields that describe the account or Plaid rather than the transaction,
+or that repeat other metadata, are left out: `plaid_account_owner`,
+`plaid_running_balance`, `plaid_website`, `plaid_pf_version`, and
+`plaid_transaction_type` (deprecated by Plaid for `plaid_payment_channel`). Pass `ignore_meta` to leave out more; its
 keys may be glob patterns:
 
 ```python

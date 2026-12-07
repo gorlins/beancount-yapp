@@ -57,8 +57,8 @@
 
 2026-01-05 * "BEAN THERE COFFEE"
   plaid_id: "Zr4kWn8xPqT2vLm6Hj9cYdFs3gBa5NeUo1Ki0"
-  plaid_payee: "Bean There"
   plaid_authorized_date: "2026-01-05"
+  plaid_merchant_name: "Bean There"
   plaid_payment_channel: "in store"
   plaid_pf_confidence_level: "VERY_HIGH"
   plaid_pf_detailed: "FOOD_AND_DRINK_COFFEE"
@@ -68,8 +68,8 @@
 
 2026-01-15 * "ACME WIDGETS PAYROLL"
   plaid_id: "QeWvjxK1dLsM9N3pR6tYuZ2bHcGfA8kD4nEq7"
-  plaid_payee: "Acme Widgets"
   plaid_authorized_date: "2026-01-15"
+  plaid_merchant_name: "Acme Widgets"
   plaid_payment_channel: "other"
   plaid_pf_confidence_level: "VERY_HIGH"
   plaid_pf_detailed: "INCOME_WAGES"
@@ -89,7 +89,6 @@
 
 2026-01-28 * "CORNER GROCER #12 SPRINGFIELD"
   plaid_id: "7Bo3ZgRjYLtk1dDE6ynEuA4VKbmJ6xc8pWmzx"
-  plaid_payee: "Corner Grocer"
   plaid_authorized_date: "2026-01-28"
   plaid_datetime: "2026-01-28T17:42:00Z"
   plaid_location_address: "12 Main St"
@@ -101,6 +100,7 @@
   plaid_location_region: "IL"
   plaid_location_store_number: "12"
   plaid_merchant_category_code: "5411"
+  plaid_merchant_name: "Corner Grocer"
   plaid_payment_channel: "in store"
   plaid_pf_confidence_level: "VERY_HIGH"
   plaid_pf_detailed: "FOOD_AND_DRINK_GROCERIES"
@@ -116,8 +116,8 @@
 
 2026-01-10 * "SKYHIGH AIRLINES"
   plaid_id: "Vt8sKf2NqW6cXm9Lr3pYh5dJb1aE7uGo4iZn0"
-  plaid_payee: "SkyHigh Airlines"
   plaid_authorized_date: "2026-01-10"
+  plaid_merchant_name: "SkyHigh Airlines"
   plaid_payment_channel: "online"
   plaid_pf_confidence_level: "VERY_HIGH"
   plaid_pf_detailed: "TRAVEL_FLIGHTS"
@@ -134,8 +134,8 @@
 ; duplicate of 2026-01-31T120000Z.credit-card-3333-Pp1Vpkl9.sync.0001.json:1
 ; 2026-01-10 * "SKYHIGH AIRLINES"
 ;   plaid_id: "Vt8sKf2NqW6cXm9Lr3pYh5dJb1aE7uGo4iZn0"
-;   plaid_payee: "SkyHigh Airlines"
 ;   plaid_authorized_date: "2026-01-10"
+;   plaid_merchant_name: "SkyHigh Airlines"
 ;   plaid_payment_channel: "online"
 ;   plaid_pf_confidence_level: "VERY_HIGH"
 ;   plaid_pf_detailed: "TRAVEL_FLIGHTS"
@@ -145,8 +145,8 @@
 
 2026-01-19 * "PIZZA PALACE"
   plaid_id: "Lk2Hn7VbQ9sXcM4tR8yWdP1aE6uJg3oZf5Ki0"
-  plaid_payee: "Pizza Palace"
   plaid_authorized_date: "2026-01-19"
+  plaid_merchant_name: "Pizza Palace"
   plaid_payment_channel: "in store"
   plaid_pending_transaction_id: "Rj6wq8NmXcKv2LdT5pYbE9uHs3Ga7fZo1iWn4"
   plaid_pf_confidence_level: "VERY_HIGH"

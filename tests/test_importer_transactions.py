@@ -13,7 +13,6 @@ from beangulp.extract import DUPLICATE
 
 from beancount_yapp.categories import CategoryMapper
 from beancount_yapp.importers import PlaidImporter, PlaidTransactionImporter
-from beancount_yapp.importers.transactions import plaid_payee
 
 ACCOUNT = "Liabilities:Card:Example"
 ACCT_ID = "acct-card-1"
@@ -131,11 +130,10 @@ def test_extract(imp: PlaidTransactionImporter, get_file: str) -> None:
     assert len(purchase.postings) == 1
     assert purchase.payee is None
     assert purchase.narration == "Purchase t2"
-    assert purchase.meta["plaid_payee"] == "Corner Grocer"
     assert purchase.meta["plaid_pf_detailed"] == "FOOD_AND_DRINK_GROCERIES"
     assert purchase.meta["plaid_location_city"] == "Springfield"
     assert purchase.meta["plaid_location_lat"] == "40.1"
-    assert "plaid_merchant_name" not in purchase.meta  # same as plaid_payee
+    assert purchase.meta["plaid_merchant_name"] == "Corner Grocer"
     assert "plaid_datetime" not in purchase.meta  # empty fields are skipped
     assert "plaid_location_region" not in purchase.meta
     assert all(k.startswith("plaid_") for k in purchase.meta if k not in ("filename", "lineno"))
@@ -175,7 +173,7 @@ def test_extract_skips_ignored_meta(tmp_path: Path) -> None:
     keys = {k for k in default.meta if k.startswith("plaid_")}
     assert keys == {
         "plaid_id",
-        "plaid_payee",
+        "plaid_merchant_name",
         "plaid_payment_channel",
         "plaid_merchant_category_code",
         "plaid_location_city",
@@ -194,7 +192,7 @@ def test_extract_skips_ignored_meta(tmp_path: Path) -> None:
     keys = {k for k in entry.meta if k.startswith("plaid_")}
     assert keys == {
         "plaid_id",  # never ignored: deduplication needs it
-        "plaid_payee",
+        "plaid_merchant_name",
         "plaid_payment_channel",
         "plaid_pf_primary",
         "plaid_pf_detailed",
@@ -379,10 +377,3 @@ def test_deduplicate_balance_moved_by_hand(imp: PlaidTransactionImporter, get_fi
     imp.deduplicate(new, [edited])
     (bal,) = [e for e in new if isinstance(e, data.Balance)]
     assert bal.meta[DUPLICATE] is edited
-
-
-def test_plaid_payee() -> None:
-    assert plaid_payee({"merchant_name": "Corner Cafe"}) == "Corner Cafe"
-    two = {"merchant_name": None, "counterparties": [{"name": "A"}, {"name": "B"}]}
-    assert plaid_payee(two) == "B"
-    assert plaid_payee({}) is None

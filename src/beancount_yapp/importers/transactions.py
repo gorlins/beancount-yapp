@@ -43,8 +43,6 @@ IGNORED_META = frozenset(
         # The account's balance after the transaction: account state, better
         # checked with balance assertions.
         "plaid_running_balance",
-        # Always equal to ``plaid_payee`` when present.
-        "plaid_merchant_name",
         # The merchant's website: describes the merchant, like the logo.
         "plaid_website",
         # The version of Plaid's category taxonomy, not part of the category.
@@ -55,18 +53,6 @@ IGNORED_META = frozenset(
 )
 
 CategoryFn = Callable[[str, str], str]
-
-
-def plaid_payee(transaction: Mapping[str, Any]) -> str | None:
-    """Best-guess payee: the merchant name, else the last counterparty's name."""
-    merchant = transaction.get("merchant_name")
-    if merchant:
-        return str(merchant)
-    counterparties = transaction.get("counterparties") or []
-    if counterparties:
-        name = counterparties[-1].get("name")
-        return str(name) if name else None
-    return None
 
 
 class PlaidTransactionImporter(PlaidImporter):
@@ -126,9 +112,6 @@ class PlaidTransactionImporter(PlaidImporter):
         pfc = t.get("personal_finance_category") or {}
 
         plaid_meta = {PLAID_ID: str(t["transaction_id"])}
-        payee = plaid_payee(t)
-        if payee:
-            plaid_meta["plaid_payee"] = payee
         plaid_meta.update(
             item_metadata(t, exclude=EXCLUDED_FIELDS, rename={"personal_finance_category": "pf"})
         )
