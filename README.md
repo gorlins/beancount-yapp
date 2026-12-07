@@ -183,6 +183,53 @@ Categories keep Plaid's grouping by default, so credit card payments
 put them under a transfer parent:
 `CategoryMapper({"Assets:Transfers": ["LOAN_PAYMENTS_CREDIT_CARD_PAYMENT"]})`.
 
+### Opening the category accounts
+
+Plaid publishes its personal finance category taxonomy as a CSV:
+[pfc-taxonomy-all.csv](https://plaid.com/documents/pfc-taxonomy-all.csv).
+`bean-yapp categories` downloads it and prints an `open` directive for every
+account the default `CategoryMapper` maps a category to:
+
+```bash
+bean-yapp categories -o categories.beancount
+bean-yapp categories pfc-taxonomy-all.csv -o categories.beancount  # from a saved copy
+```
+
+Each directive carries Plaid's code (`plaid_pfc`), description
+(`plaid_pfc_description`), the primary category's icon (`plaid_pfc_icon`), and
+the PFCv1 code when it differs (`plaid_pfc_v1`), for example:
+
+```beancount
+2000-01-01 open Expenses:FoodAndDrink:Groceries
+  plaid_pfc: "FOOD_AND_DRINK_GROCERIES"
+  plaid_pfc_description: "Purchases for fresh produce and groceries, including farmers' markets"
+  plaid_pfc_icon: "https://plaid-category-icons.plaid.com/PFC_FOOD_AND_DRINK.png"
+```
+
+Transfer categories are left out, since transfer accounts are usually clearing
+accounts you open yourself; pass `--include-transfers` to open them too, and
+`--date` to change the date (default 2000-01-01). For your own hierarchy, call
+`open_entries` from Python with your mapper:
+
+```python
+from beancount.parser import printer
+
+from beancount_yapp.categories import CategoryMapper
+from beancount_yapp.taxonomy import open_entries, read_taxonomy
+
+mapper = CategoryMapper(
+    {
+        "Expenses:Needs": ["RENT_AND_UTILITIES", "MEDICAL", "FOOD_AND_DRINK_GROCERIES"],
+        "Expenses:Wants": ["ENTERTAINMENT", "FOOD_AND_DRINK", "TRAVEL"],
+    }
+)
+with open("categories.beancount", "w") as f:
+    printer.print_entries(open_entries(read_taxonomy(), mapper), file=f)
+```
+
+Use the same mapper for the importers' `categorize=`, so imported postings land
+in the accounts you opened.
+
 ## Development
 
 ```bash

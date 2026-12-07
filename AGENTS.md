@@ -10,6 +10,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 | Module / subpackage                               | Purpose                                      | Extra    |
 |---------------------------------------------------|----------------------------------------------|----------|
 | `beancount_yapp.{client,config,tokens,cli}`       | Download account/transaction data from Plaid | (core)   |
+| `beancount_yapp.{categories,taxonomy}`            | Category accounts and their open directives  | (core)   |
 | `beancount_yapp.fava`                             | Fava extensions for configuring the plugin   | `[fava]` |
 | `beancount_yapp.importers`                        | beangulp importers for the downloaded data   | (core)   |
 
@@ -26,6 +27,8 @@ src/beancount_yapp/   package source (src layout)
   cli.py              `bean-yapp` console script
   export.py           save raw Plaid responses as JSON (`bean-yapp download`)
   categories.py       CategoryMapper: personal finance category -> account
+  taxonomy.py         read Plaid's PFC taxonomy CSV; open entries for its accounts
+                      (`bean-yapp categories`)
   fava/               fava extensions: link.py (PlaidLink: endpoints), PlaidLink.js
                       (page script), templates/PlaidLink.html
   importers/          beangulp importers: base.py (PlaidImporter base class),
