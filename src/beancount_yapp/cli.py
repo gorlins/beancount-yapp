@@ -1,4 +1,5 @@
-"""``bean-yapp`` command line: manage stored tokens and Plaid Items."""
+"""``bean-yapp`` command line: manage stored tokens and Plaid Items, download
+transactions, and print category accounts."""
 
 from __future__ import annotations
 
@@ -12,6 +13,7 @@ from typing import Any
 
 from .client import PlaidClient
 from .export import KINDS, latest_sync_cursor, to_plain, write_pages
+from .taxonomy import TAXONOMY_URL, open_entries, read_taxonomy
 from .tokens import TokenNotFoundError
 
 
@@ -103,6 +105,22 @@ def _cmd_remove(client: PlaidClient, args: argparse.Namespace) -> int:
     return 0
 
 
+def _cmd_categories(args: argparse.Namespace) -> int:
+    # Imported here so the other commands don't pay for beancount's printer.
+    from beancount.parser import printer
+
+    entries = open_entries(
+        read_taxonomy(args.taxonomy), date=args.date, include_transfers=args.include_transfers
+    )
+    text = "\n".join(printer.format_entry(entry) for entry in entries)
+    if args.output == "-":
+        sys.stdout.write(text)
+    else:
+        with open(args.output, "w", encoding="utf-8") as f:
+            f.write(text)
+    return 0
+
+
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(prog="bean-yapp", description=__doc__)
     sub = parser.add_subparsers(dest="command", required=True)
@@ -171,11 +189,37 @@ def build_parser() -> argparse.ArgumentParser:
     p.add_argument("-y", "--yes", action="store_true", help="do not ask for confirmation")
     p.set_defaults(func=_cmd_remove)
 
+    p = sub.add_parser(
+        "categories",
+        help="print an open directive for every personal finance category account",
+        description=(
+            "Print an open directive for every account Plaid's personal finance "
+            "categories map to with the default CategoryMapper, with each category's "
+            f"description and icon as metadata. TAXONOMY is Plaid's CSV ({TAXONOMY_URL}). "
+            "Use beancount_yapp.taxonomy.open_entries from Python for your own hierarchy."
+        ),
+    )
+    p.add_argument("taxonomy", metavar="TAXONOMY.csv", help="Plaid's PFC taxonomy CSV")
+    p.add_argument("-o", "--output", default="-", help="output file (default: stdout)")
+    p.add_argument(
+        "--date",
+        type=datetime.date.fromisoformat,
+        default=datetime.date(2000, 1, 1),
+        help="date of the directives (default: 2000-01-01)",
+    )
+    p.add_argument(
+        "--include-transfers",
+        action="store_true",
+        help="also open the TRANSFER_IN / TRANSFER_OUT accounts",
+    )
+
     return parser
 
 
 def main(argv: Sequence[str] | None = None, client: PlaidClient | None = None) -> int:
     args = build_parser().parse_args(argv)
+    if args.command == "categories":  # needs no Plaid client or credentials
+        return _cmd_categories(args)
     if getattr(args, "products", None) is None:
         args.products = ["transactions"]
     try:
