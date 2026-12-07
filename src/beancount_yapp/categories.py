@@ -10,6 +10,7 @@ from __future__ import annotations
 
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, field
+from typing import ClassVar
 
 
 def account_component(code: str) -> str:
@@ -32,8 +33,8 @@ class CategoryMapper:
             (``FOOD_AND_DRINK_GROCERIES``); a detailed code wins over its primary.
         expense_parent: Parent for spending categories not in ``hierarchy``.
         income_parent: Parent for ``INCOME*`` categories not in ``hierarchy``.
-        transfer_parent: Parent for ``TRANSFER_IN*`` / ``TRANSFER_OUT*``
-            categories not in ``hierarchy``.
+        transfer_parent: Parent for ``TRANSFER_IN*`` / ``TRANSFER_OUT*`` and
+            ``LOAN_DISBURSEMENTS`` categories not in ``hierarchy``.
         merge_transfer_directions: Map ``TRANSFER_IN_X`` and ``TRANSFER_OUT_X``
             to the same account, so transfer accounts work as clearing accounts
             that both legs of a transfer post to.
@@ -47,7 +48,11 @@ class CategoryMapper:
     ``INCOME``             ``<parent>:D``              ``Income:Wages``
     transfer (merged)      ``<parent>:D``              ``Assets:Transfers:Savings``
     transfer (unmerged)    ``<parent>:P:D``            ``Assets:Transfers:TransferIn:Savings``
+    loan disbursement      ``<parent>:P:D``            ``Assets:Transfers:LoanDisbursements:Auto``
     =====================  ==========================  ==============================
+
+    A loan disbursement is money borrowed, not spent, so by default it goes
+    under ``transfer_parent`` as a clearing account, like a transfer.
 
     When merging, a trailing ``_IN`` / ``_OUT`` is also dropped from ``D``, so
     ``TRANSFER_IN_OTHER_TRANSFER_IN`` and ``TRANSFER_OUT_OTHER_TRANSFER_OUT``
@@ -59,6 +64,10 @@ class CategoryMapper:
     income_parent: str = "Income"
     transfer_parent: str = "Assets:Transfers"
     merge_transfer_directions: bool = True
+
+    #: Primary categories that are clearing flows rather than spending, so they
+    #: default to ``transfer_parent`` (keeping the ``<parent>:P:D`` rule).
+    CLEARING_PRIMARIES: ClassVar[tuple[str, ...]] = ("LOAN_DISBURSEMENTS",)
 
     def __post_init__(self) -> None:
         # ``hierarchy`` is written parent -> codes for readability; invert it
@@ -82,5 +91,7 @@ class CategoryMapper:
                 return f"{parent}:{account_component(detail)}"
             return f"{parent}:{account_component(primary)}:{account_component(detail)}"
 
+        if parent is None and primary in self.CLEARING_PRIMARIES:
+            parent = self.transfer_parent
         parent = parent or self.expense_parent
         return f"{parent}:{account_component(primary)}:{account_component(detail)}"
