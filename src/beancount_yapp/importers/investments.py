@@ -256,9 +256,9 @@ class PlaidInvestmentImporter(PlaidImporter):
             if other:
                 postings.append(posting(other, Amount(cash_amount, currency)))
 
-        meta = data.new_metadata(filepath, lineno)
-        meta[PLAID_ID] = str(t["investment_transaction_id"])
-        meta.update(item_metadata(t, exclude=EXCLUDED_FIELDS))
+        plaid_meta = {PLAID_ID: str(t["investment_transaction_id"])}
+        plaid_meta.update(item_metadata(t, exclude=EXCLUDED_FIELDS))
+        meta = data.new_metadata(filepath, lineno, self.filter_meta(plaid_meta))
 
         return data.Transaction(
             meta=meta,

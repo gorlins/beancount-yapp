@@ -274,3 +274,11 @@ def test_ignores_other_accounts(imp: PlaidInvestmentImporter, tmp_path: Path) ->
 
 def test_account_component() -> None:
     assert account_component("non-qualified dividend") == "NonQualifiedDividend"
+
+
+def test_ignore_meta(tmp_path: Path) -> None:
+    imp = PlaidInvestmentImporter(ACCOUNT, ACCT_ID, ignore_meta=["plaid_*type"])
+    (t,) = txns(imp.extract(write(tmp_path, doc(buy())), []))
+    assert t.meta["plaid_id"] == "b1"
+    assert t.meta["plaid_security_id"] == SEC_ID
+    assert "plaid_type" not in t.meta and "plaid_subtype" not in t.meta

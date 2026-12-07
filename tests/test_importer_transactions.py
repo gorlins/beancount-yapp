@@ -135,7 +135,7 @@ def test_extract(imp: PlaidTransactionImporter, get_file: str) -> None:
     assert purchase.meta["plaid_pf_detailed"] == "FOOD_AND_DRINK_GROCERIES"
     assert purchase.meta["plaid_location_city"] == "Springfield"
     assert purchase.meta["plaid_location_lat"] == "40.1"
-    assert purchase.meta["plaid_merchant_name"] == "Corner Grocer"
+    assert "plaid_merchant_name" not in purchase.meta  # same as plaid_payee
     assert "plaid_datetime" not in purchase.meta  # empty fields are skipped
     assert "plaid_location_region" not in purchase.meta
     assert all(k.startswith("plaid_") for k in purchase.meta if k not in ("filename", "lineno"))
@@ -148,6 +148,57 @@ def test_extract(imp: PlaidTransactionImporter, get_file: str) -> None:
     for e in entries:
         data.sanity_check_types(e)
     assert imp.date(get_file) == datetime.date(2026, 1, 15)
+
+
+def test_extract_skips_ignored_meta(tmp_path: Path) -> None:
+    t = txn(
+        "t1",
+        "2026-01-10",
+        5.0,
+        merchant_name="Corner Grocer",
+        account_owner="CARD 1234",
+        running_balance=37.5,
+        website="grocer.example",
+        transaction_type="place",
+        payment_channel="in store",
+        merchant_category_code="5411",
+        location={"city": "Springfield", "region": "IL"},
+        personal_finance_category={
+            "primary": "FOOD_AND_DRINK",
+            "detailed": "FOOD_AND_DRINK_GROCERIES",
+            "version": "v2",
+        },
+    )
+    path = write(tmp_path, "f.json", get_doc(transactions=[t]))
+
+    (default,) = PlaidTransactionImporter(ACCOUNT, ACCT_ID, balance=False).extract(path, [])
+    keys = {k for k in default.meta if k.startswith("plaid_")}
+    assert keys == {
+        "plaid_id",
+        "plaid_payee",
+        "plaid_payment_channel",
+        "plaid_merchant_category_code",
+        "plaid_location_city",
+        "plaid_location_region",
+        "plaid_pf_primary",
+        "plaid_pf_detailed",
+    }
+
+    imp = PlaidTransactionImporter(
+        ACCOUNT,
+        ACCT_ID,
+        balance=False,
+        ignore_meta=["plaid_location_*", "plaid_merchant_category_code", "plaid_id"],
+    )
+    (entry,) = imp.extract(path, [])
+    keys = {k for k in entry.meta if k.startswith("plaid_")}
+    assert keys == {
+        "plaid_id",  # never ignored: deduplication needs it
+        "plaid_payee",
+        "plaid_payment_channel",
+        "plaid_pf_primary",
+        "plaid_pf_detailed",
+    }
 
 
 def test_extract_ignores_other_accounts_transactions(
