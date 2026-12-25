@@ -58,6 +58,25 @@ def test_open_entries_defaults(rows: list[TaxonomyRow]) -> None:
     assert entries[2].meta["plaid_pfc_v1"] == "TRAVEL_PUBLIC_TRANSIT"
 
 
+def test_open_entries_skips_combined_v1_codes() -> None:
+    # Made-up rows: one with a combined PFCv1 value, one with a single v1 code.
+    combined = TaxonomyRow(
+        "OTHER",
+        "OTHER_OTHER",
+        "Made-up combined row",
+        "LEGACY_A / LEGACY_B",
+    )
+    single = TaxonomyRow("OTHER", "OTHER_SINGLE", "Made-up single row", "LEGACY_C")
+    entries = open_entries(
+        [combined, single],
+        lambda primary, detailed: f"Expenses:{detailed.title().replace('_', ':')}",
+    )
+    by_account = {e.account: e.meta for e in entries}
+    assert "plaid_pfc_v1" not in by_account["Expenses:Other:Other"]
+    assert by_account["Expenses:Other:Other"]["plaid_pfc"] == "OTHER_OTHER"
+    assert by_account["Expenses:Other:Single"]["plaid_pfc_v1"] == "LEGACY_C"
+
+
 def test_open_entries_transfers_merge_into_one_account(rows: list[TaxonomyRow]) -> None:
     entries = open_entries(rows, include_transfers=True, date=datetime.date(2024, 1, 1))
     transfers = [e for e in entries if e.account.startswith("Assets:Transfers")]
