@@ -96,7 +96,9 @@ def open_entries(
     Rows without a description (such as the note at the top of Plaid's CSV) are
     skipped. Each directive carries ``plaid_pfc`` (the detailed code),
     ``plaid_pfc_description``, ``plaid_pfc_icon``, and ``plaid_pfc_v1`` when the
-    PFCv1 code differs. When several categories map to one account (merged
+    PFCv1 code differs. A combined PFCv1 value such as ``"A / B"`` (several
+    legacy codes for one category) is not a single code, so ``plaid_pfc_v1`` is
+    left out for it. When several categories map to one account (merged
     transfer directions, or a custom mapper), the first one's metadata is kept.
     """
     mapper = mapper or CategoryMapper()
@@ -113,7 +115,7 @@ def open_entries(
         meta["plaid_pfc"] = row.detailed
         meta["plaid_pfc_description"] = row.description
         meta["plaid_pfc_icon"] = ICON_URL.format(primary=row.primary)
-        if row.v1_detailed and row.v1_detailed != row.detailed:
+        if row.v1_detailed and row.v1_detailed != row.detailed and " / " not in row.v1_detailed:
             meta["plaid_pfc_v1"] = row.v1_detailed
         entries[account] = data.Open(meta, date, account, [], None)
     return [entries[account] for account in sorted(entries)]
