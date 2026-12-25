@@ -78,11 +78,26 @@ sandbox tests with the secrets of the `plaid-sandbox` GitHub environment.
   `[fava]` (only imported inside `beancount_yapp.fava`) and `[dotenv]`
   (imported lazily in `config.py`; a missing install is ignored). Keep
   optional imports lazy so the rest of the package works without them.
+- Keep dependencies few: don't add one for a small convenience or speedup.
+  Support only the current plaid-python SDK, with no compatibility code for
+  older major versions.
+- Console commands take a `bean-` prefix, like beancount's `bean-check`, while
+  package and repository names stay `beancount-*`. Don't add a `yapp` alias: it
+  clashes with the `yapp` command of Perl's Parse::Yapp.
+- Settings shared by the CLI and the Fava extension (keyring service, client
+  name, countries, language) come from `PLAID_*` environment variables, never
+  from Fava extension config, which is only for display (`profiles`).
 - Add tests for new behavior under `tests/`. Unit tests never call the real
   Plaid API; mock it or use fixtures with no real credentials or account data.
   Only `tests/integration/` calls Plaid, and only the sandbox environment
   (forced regardless of `PLAID_ENV`); it creates a sandbox Item per session and
   removes it afterwards.
+- The sandbox can add transactions even after it reports
+  `HISTORICAL_UPDATE_COMPLETE`, so sandbox tests never assert that a second sync
+  is empty, only that no transaction repeats.
+- To check the Fava page in a browser without Plaid, serve it with a mocked
+  client and a stand-in for Plaid Link's script, as `docs/fava/screenshots.py`
+  does.
 - `tests/fixtures/plaid/` holds synthetic files in exactly the shape
   `bean-yapp download` writes; `tests/test_fixtures.py` checks each against
   plaid-python's response models, round-trips them through a mocked download,
