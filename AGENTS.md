@@ -13,6 +13,7 @@ Guidance for AI coding agents (and humans) working in this repository.
 | `beancount_yapp.{categories,taxonomy}`            | Category accounts and their open directives  | (core)   |
 | `beancount_yapp.fava`                             | Fava extensions for configuring the plugin   | `[fava]` |
 | `beancount_yapp.importers`                        | beangulp importers for the downloaded data   | (core)   |
+| `beancount_yapp.intraday_balances`                | beancount plugin correcting mid-day balances | (core)   |
 
 It is **not published to PyPI**; users install it directly from GitHub with
 `uv add "beancount-yapp[fava,dotenv] @ git+https://github.com/gorlins/beancount-yapp"`.
@@ -29,6 +30,8 @@ src/beancount_yapp/   package source (src layout)
   categories.py       CategoryMapper: personal finance category -> account
   taxonomy.py         read Plaid's PFC taxonomy CSV; open entries for its accounts
                       (`bean-yapp categories`)
+  intraday_balances.py  beancount plugin: add transactions posted after a balance
+                      was taken to its assertion
   fava/               fava extensions: link.py (PlaidLink: endpoints), PlaidLink.js
                       (page script), templates/PlaidLink.html
   importers/          beangulp importers: base.py (PlaidImporter base class),

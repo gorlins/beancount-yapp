@@ -157,9 +157,43 @@ Each file also yields a `balance` assertion from the account's current balance,
 dated the day after Plaid's `last_updated_datetime` (or the download time) in
 your local time zone (pass `tz=` to choose another), since beancount checks
 balances at the start of a day. A balance taken mid-day may not include all of
-that day's transactions yet; if an assertion fails for that reason, move its
-date in your ledger. Its `plaid_as_of` metadata marks it as already imported, so
+that day's transactions yet; the plugin below corrects for those Plaid gives a
+time for. If an assertion still fails for that reason, move its date in your ledger. Its `plaid_as_of` metadata marks it as already imported, so
 it is not added again at the original date. Pass `balance=False` to skip them.
+
+### Correcting mid-day balances
+
+The `beancount_yapp.intraday_balances` plugin adds transactions that posted
+after a balance was taken to the balance assertion:
+
+```beancount
+plugin "beancount_yapp.intraday_balances"
+```
+
+Say Plaid reports $10 at noon on January 10, and a later download brings a $5
+deposit that posted at 14:00 that day:
+
+```beancount
+2026-01-10 * "Deposit"
+  plaid_id: "..."
+  plaid_datetime: "2026-01-10T14:00:00Z"
+  Assets:Bank:Checking  5.00 USD
+  Income:Other
+
+2026-01-11 balance Assets:Bank:Checking  10.00 USD
+  plaid_as_of: "2026-01-10T12:00:00+00:00"
+```
+
+When the ledger loads, the assertion checks $15 instead. The file keeps the $10
+Plaid reported, and the loaded assertion carries it as `plaid_reported_balance`.
+Assertions without `plaid_as_of` are never changed.
+
+This only works for transactions with a `plaid_datetime`, which Plaid returns for
+[select institutions](https://plaid.com/docs/api/products/transactions/); don't
+leave it out with `ignore_meta`. Transactions without one, or with a placeholder
+time of midnight, are taken to be included in the balance. When Plaid gives no
+`last_updated_datetime`, `plaid_as_of` is the download time, but the balance may
+have been cached earlier, so a transaction that posted in between isn't corrected.
 
 Investment accounts use `PlaidInvestmentImporter`, which holds each security at
 cost in its own account and cash in another:
