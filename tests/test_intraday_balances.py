@@ -60,7 +60,7 @@ def test_earlier_or_untimed_transaction_is_already_included(posted: str | None) 
     bal, errors = load(balance("15.00"), txn(posted))
     assert errors == []
     assert bal.amount.number == Decimal("15.00")
-    assert "plaid_reported_balance" not in bal.meta
+    assert bal.meta["plaid_reported_balance"] == Decimal("15.00")
 
 
 def test_midnight_is_not_a_time() -> None:
@@ -84,6 +84,19 @@ def test_utc_times_on_the_day_after_the_local_date() -> None:
     )
     assert errors == []
     assert bal.amount.number == Decimal("15.00")
+
+
+def test_already_adjusted_balance_is_recomputed() -> None:
+    late = txn("2026-01-10T14:00:00Z")
+    first, _ = load(balance(), late)
+    again, errors = load(printer.format_entry(first), late)
+    assert errors == []
+    assert again.amount.number == Decimal("15.00")
+
+    # The transaction was since removed: back to what Plaid reported.
+    without, errors = load(printer.format_entry(first))
+    assert errors == []
+    assert without.amount.number == Decimal("10.00")
 
 
 def test_wrong_balance_still_fails() -> None:

@@ -8,9 +8,10 @@ assertion, to the asserted amount::
 
     plugin "beancount_yapp.intraday_balances"
 
-The ledger file keeps the balance as Plaid reported it, so the correction
-follows whatever transactions are imported later. An assertion that was changed
-has the reported number in its ``plaid_reported_balance`` metadata.
+The importers record the balance Plaid reported in ``plaid_reported_balance``
+metadata. The asserted amount is computed from that each time, never from an
+amount that may already be adjusted, so it is safe to run the plugin on its own
+output. Balances imported without that metadata get it from their amount.
 
 Only transactions with a time (``plaid_datetime``) can be placed before or after
 a balance; all others are taken to be included in it.
@@ -27,15 +28,12 @@ from typing import Any
 from beancount.core import account, data
 from beancount.core.amount import Amount
 
-from .importers.base import PLAID_AS_OF
+from .importers.base import PLAID_AS_OF, PLAID_REPORTED_BALANCE
 
 __plugins__ = ("adjust_balances",)
 
 #: Metadata key holding when a transaction posted.
 PLAID_DATETIME = "plaid_datetime"
-
-#: Metadata key the plugin sets to the unadjusted number of a balance.
-PLAID_REPORTED_BALANCE = "plaid_reported_balance"
 
 ONE_DAY = datetime.timedelta(days=1)
 
@@ -61,7 +59,7 @@ def _posted_at(txn: data.Transaction) -> datetime.datetime | None:
 def adjust_balances(
     entries: data.Entries, options_map: Mapping[str, Any]
 ) -> tuple[data.Entries, list[Any]]:
-    """Add transactions posted after a balance's ``plaid_as_of`` to its amount."""
+    """Set each Plaid balance to the reported one plus transactions posted after it."""
     timed: dict[datetime.date, list[tuple[datetime.datetime, data.Transaction]]] = defaultdict(list)
     for entry in entries:
         if isinstance(entry, data.Transaction) and (posted := _posted_at(entry)):
@@ -69,8 +67,9 @@ def adjust_balances(
 
     def adjusted(balance: data.Balance) -> data.Balance:
         as_of = _instant(balance.meta, PLAID_AS_OF)
-        reported, currency = balance.amount
-        if as_of is None or reported is None:
+        reported = balance.meta.get(PLAID_REPORTED_BALANCE, balance.amount.number)
+        currency = balance.amount.currency
+        if as_of is None or not isinstance(reported, Decimal):
             return balance
         includes = account.parent_matcher(balance.account)  # as beancount's own check
         late = Decimal(0)
@@ -88,8 +87,6 @@ def adjust_balances(
                         and includes(p.account)
                     )
             date += ONE_DAY
-        if not late:
-            return balance
         return balance._replace(
             meta={**balance.meta, PLAID_REPORTED_BALANCE: reported},
             amount=Amount(reported + late, currency),

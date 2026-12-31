@@ -182,10 +182,14 @@ deposit that posted at 14:00 that day:
 
 2026-01-11 balance Assets:Bank:Checking  10.00 USD
   plaid_as_of: "2026-01-10T12:00:00+00:00"
+  plaid_reported_balance: 10.00
 ```
 
-When the ledger loads, the assertion checks $15 instead. The file keeps the $10
-Plaid reported, and the loaded assertion carries it as `plaid_reported_balance`.
+When the ledger loads, the assertion checks $15 instead. The amount is computed
+each time from `plaid_reported_balance`, which the importer records, so an amount
+that was already adjusted isn't adjusted twice. To change such an assertion by
+hand, edit or remove that metadata too. Assertions imported before it existed
+use their amount.
 Assertions without `plaid_as_of` are never changed.
 
 This only works for transactions with a `plaid_datetime`, which Plaid returns for
