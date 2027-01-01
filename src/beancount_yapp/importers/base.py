@@ -28,6 +28,10 @@ PLAID_ID = "plaid_id"
 #: Metadata key holding when Plaid last updated a balance; used for deduplication.
 PLAID_AS_OF = "plaid_as_of"
 
+#: Metadata key holding a balance as Plaid reported it (with the ledger's sign);
+#: the ``intraday_balances`` plugin computes the asserted amount from it.
+PLAID_REPORTED_BALANCE = "plaid_reported_balance"
+
 #: Prefix of every metadata key the importers set.
 META_PREFIX = "plaid_"
 
@@ -271,7 +275,9 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         Beancount checks a balance at the *start* of its date, so this is the
         day after ``as_of`` (in :attr:`tz`). That is only right if the balance
         includes everything dated up to ``as_of``; a balance taken mid-day may
-        not include that day's transactions. Override to choose differently,
+        not include that day's transactions, which the
+        :mod:`beancount_yapp.intraday_balances` plugin corrects for those with
+        a time. Override to choose differently,
         or edit the assertion's date in the ledger: ``plaid_as_of`` keeps it
         from being imported again.
         """
@@ -298,7 +304,11 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
             number = -number
         currency = balances.get("iso_currency_code") or self.currency
         return data.Balance(
-            meta=data.new_metadata(filepath, 0, {PLAID_AS_OF: as_of_dt.isoformat()}),
+            meta=data.new_metadata(
+                filepath,
+                0,
+                {PLAID_AS_OF: as_of_dt.isoformat(), PLAID_REPORTED_BALANCE: number},
+            ),
             date=self.balance_date(as_of_dt),
             account=self.importer_account,
             amount=Amount(number, currency),

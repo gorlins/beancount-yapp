@@ -110,6 +110,7 @@
 
 2026-02-01 balance Assets:Bank:Checking                            1250.75 USD
   plaid_as_of: "2026-01-31T12:00:00+00:00"
+  plaid_reported_balance: 1250.75
 
 
 **** 2026-01-31T120000Z.credit-card-3333-Pp1Vpkl9.sync.0001.json
@@ -127,6 +128,7 @@
 
 2026-02-01 balance Liabilities:Bank:Card                           -410.0 USD
   plaid_as_of: "2026-01-31T12:00:00+00:00"
+  plaid_reported_balance: -410.0
 
 
 **** 2026-01-31T120000Z.credit-card-3333-Pp1Vpkl9.sync.0002.json
@@ -167,5 +169,6 @@
 
 ; 2026-02-01 balance Liabilities:Bank:Card                           -410.0 USD
 ;   plaid_as_of: "2026-01-31T12:00:00+00:00"
+;   plaid_reported_balance: -410.0
 
 
