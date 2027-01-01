@@ -11,7 +11,7 @@ from beangulp.extract import DUPLICATE
 from beancount_yapp.importers import PlaidTransactionImporter
 
 HEADER = """
-plugin "beancount_yapp.intraday_balances"
+plugin "beancount_yapp.plugins.intraday_balances"
 2026-01-01 open Assets:Bank:Checking
 2026-01-01 open Assets:Bank:Checking:Sub
 2026-01-01 open Equity:Other
