@@ -13,7 +13,7 @@ metadata. The asserted amount is computed from that each time, never from an
 amount that may already be adjusted, so it is safe to run the plugin on its own
 output. Balances imported without that metadata get it from their amount.
 
-Only transactions with a time (``plaid_datetime``) can be placed before or after
+Only transactions with a time (``datetime``) can be placed before or after
 a balance; all others are taken to be included in it.
 """
 
@@ -28,12 +28,9 @@ from typing import Any
 from beancount.core import account, data
 from beancount.core.amount import Amount
 
-from beancount_yapp.importers.base import PLAID_AS_OF, PLAID_REPORTED_BALANCE
+from beancount_yapp.importers.base import DATETIME, PLAID_AS_OF, PLAID_REPORTED_BALANCE
 
 __plugins__ = ("adjust_balances",)
-
-#: Metadata key holding when a transaction posted.
-PLAID_DATETIME = "plaid_datetime"
 
 ONE_DAY = datetime.timedelta(days=1)
 
@@ -52,7 +49,7 @@ def _posted_at(txn: data.Transaction) -> datetime.datetime | None:
 
     Some institutions fill in midnight when they only know the date.
     """
-    posted = _instant(txn.meta, PLAID_DATETIME)
+    posted = _instant(txn.meta, DATETIME)
     return None if posted is None or posted.time() == datetime.time() else posted
 
 

@@ -14,7 +14,7 @@ from typing import Any, ClassVar
 from beancount.core import data
 from beancount.core.amount import Amount
 
-from .base import PLAID_ID, PlaidImporter, as_date, as_decimal, item_metadata
+from .base import DATETIME, PLAID_ID, PlaidImporter, as_date, as_decimal, item_metadata
 
 #: Transaction fields not copied into metadata: they are the entry's own id,
 #: date, narration and amount, always the same, or icons.
@@ -47,6 +47,12 @@ IGNORED_META = frozenset(
         "plaid_website",
         # The version of Plaid's category taxonomy, not part of the category.
         "plaid_pf_version",
+        # When the purchase was authorized, and the id of the pending
+        # transaction Plaid reported before it posted: the importer skips
+        # pending transactions and dates entries by the posted date.
+        "plaid_authorized_date",
+        "plaid_authorized_datetime",
+        "plaid_pending_transaction_id",
     }
 )
 
@@ -121,6 +127,8 @@ class PlaidTransactionImporter(PlaidImporter):
         plaid_meta.update(
             item_metadata(t, exclude=EXCLUDED_FIELDS, rename={"personal_finance_category": "pf"})
         )
+        if "plaid_datetime" in plaid_meta:
+            plaid_meta[DATETIME] = plaid_meta.pop("plaid_datetime")
         meta = data.new_metadata(filepath, lineno, self.filter_meta(plaid_meta))
 
         postings = [

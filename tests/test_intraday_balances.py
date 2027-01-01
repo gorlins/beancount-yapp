@@ -22,7 +22,7 @@ plugin "beancount_yapp.plugins.intraday_balances"
 
 
 def txn(posted: str | None, date: str = "2026-01-10", account: str = "Assets:Bank:Checking") -> str:
-    meta = f'  plaid_datetime: "{posted}"\n' if posted else ""
+    meta = f'  datetime: "{posted}"\n' if posted else ""
     return f'{date} * "Deposit"\n{meta}  {account}  5.00 USD\n  Equity:Other\n'
 
 

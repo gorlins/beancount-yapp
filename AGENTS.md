@@ -128,7 +128,8 @@ sandbox tests with the secrets of the `plaid-sandbox` GitHub environment.
 - Imported transactions carry `plaid_id` metadata; deduplication relies on it.
   All metadata the importers set is snake_case with a `plaid_` prefix
   (beancount metadata values are scalars, so nested Plaid objects are
-  flattened; see `item_metadata` in `importers/base.py`). Only fields about
+  flattened; see `item_metadata` in `importers/base.py`), except `datetime`,
+  when a transaction posted, which is a common key for a transaction's time. Only fields about
   the transaction itself belong there: an importer's `ignored_meta` lists the
   account-level, Plaid-internal, or duplicate ones it leaves out, and users
   add more with `ignore_meta`. Deprecated fields go in `superseded_meta`

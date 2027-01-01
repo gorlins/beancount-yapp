@@ -32,7 +32,12 @@ PLAID_AS_OF = "plaid_as_of"
 #: the ``intraday_balances`` plugin computes the asserted amount from it.
 PLAID_REPORTED_BALANCE = "plaid_reported_balance"
 
-#: Prefix of every metadata key the importers set.
+#: Metadata key holding when a transaction posted. Unlike the other keys it has
+#: no ``plaid_`` prefix: it is a common key for a transaction's time, not a
+#: Plaid field.
+DATETIME = "datetime"
+
+#: Prefix of the metadata keys the importers set (except :data:`DATETIME`).
 META_PREFIX = "plaid_"
 
 #: Account types whose positive Plaid balance is money owed.
