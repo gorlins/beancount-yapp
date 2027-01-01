@@ -276,7 +276,7 @@ class PlaidImporter(importer.Importer, abc.ABC):  # type: ignore[misc]  # beangu
         day after ``as_of`` (in :attr:`tz`). That is only right if the balance
         includes everything dated up to ``as_of``; a balance taken mid-day may
         not include that day's transactions, which the
-        :mod:`beancount_yapp.intraday_balances` plugin corrects for those with
+        :mod:`beancount_yapp.plugins.intraday_balances` plugin corrects for those with
         a time. Override to choose differently,
         or edit the assertion's date in the ledger: ``plaid_as_of`` keeps it
         from being imported again.

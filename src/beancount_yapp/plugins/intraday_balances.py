@@ -6,7 +6,7 @@ taken, which is only right if nothing else posts that day. This plugin adds the
 transactions that posted after the balance was taken, but are dated before the
 assertion, to the asserted amount::
 
-    plugin "beancount_yapp.intraday_balances"
+    plugin "beancount_yapp.plugins.intraday_balances"
 
 The importers record the balance Plaid reported in ``plaid_reported_balance``
 metadata. The asserted amount is computed from that each time, never from an
@@ -28,7 +28,7 @@ from typing import Any
 from beancount.core import account, data
 from beancount.core.amount import Amount
 
-from .importers.base import PLAID_AS_OF, PLAID_REPORTED_BALANCE
+from beancount_yapp.importers.base import PLAID_AS_OF, PLAID_REPORTED_BALANCE
 
 __plugins__ = ("adjust_balances",)
 

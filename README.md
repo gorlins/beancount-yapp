@@ -6,6 +6,7 @@ Yet Another Plaid Plugin for [beancount](https://github.com/beancount/beancount)
   (with `config` for credentials, `tokens` for access-token storage, and the `bean-yapp` CLI)
 - **`beancount_yapp.fava`** – fava extensions to configure the plugin
 - **`beancount_yapp.importers`** – [beangulp](https://github.com/beancount/beangulp) importers
+- **`beancount_yapp.plugins`** – beancount plugins for the imported data
 
 ## Installation
 
@@ -163,11 +164,11 @@ it is not added again at the original date. Pass `balance=False` to skip them.
 
 ### Correcting mid-day balances
 
-The `beancount_yapp.intraday_balances` plugin adds transactions that posted
+The `beancount_yapp.plugins.intraday_balances` plugin adds transactions that posted
 after a balance was taken to the balance assertion:
 
 ```beancount
-plugin "beancount_yapp.intraday_balances"
+plugin "beancount_yapp.plugins.intraday_balances"
 ```
 
 Say Plaid reports $10 at noon on January 10, and a later download brings a $5
