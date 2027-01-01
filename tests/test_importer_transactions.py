@@ -134,7 +134,7 @@ def test_extract(imp: PlaidTransactionImporter, get_file: str) -> None:
     assert purchase.meta["plaid_location_city"] == "Springfield"
     assert purchase.meta["plaid_location_lat"] == "40.1"
     assert purchase.meta["plaid_merchant_name"] == "Corner Grocer"
-    assert "plaid_datetime" not in purchase.meta  # empty fields are skipped
+    assert "datetime" not in purchase.meta  # empty fields are skipped
     assert "plaid_location_region" not in purchase.meta
     assert all(k.startswith("plaid_") for k in purchase.meta if k not in ("filename", "lineno"))
 
@@ -155,6 +155,10 @@ def test_extract_skips_ignored_meta(tmp_path: Path) -> None:
         5.0,
         merchant_name="Corner Grocer",
         account_owner="CARD 1234",
+        authorized_date="2026-01-09",
+        authorized_datetime="2026-01-09T18:30:00Z",
+        pending_transaction_id="p1",
+        datetime="2026-01-10T15:00:00Z",
         running_balance=37.5,
         website="grocer.example",
         transaction_type="place",
@@ -170,6 +174,7 @@ def test_extract_skips_ignored_meta(tmp_path: Path) -> None:
     path = write(tmp_path, "f.json", get_doc(transactions=[t]))
 
     (default,) = PlaidTransactionImporter(ACCOUNT, ACCT_ID, balance=False).extract(path, [])
+    assert default.meta["datetime"] == "2026-01-10T15:00:00Z"  # not plaid_datetime
     keys = {k for k in default.meta if k.startswith("plaid_")}
     assert keys == {
         "plaid_id",

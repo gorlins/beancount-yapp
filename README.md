@@ -136,12 +136,16 @@ two similar purchases a day or two apart are both kept.
 Pending transactions are skipped. The non-empty fields Plaid returns about each
 transaction are kept as `plaid_`-prefixed metadata, with nested objects
 flattened (`plaid_location_city`, `plaid_pf_detailed`, `plaid_payment_channel`,
-...). Fields that describe the account or Plaid rather than the transaction,
+...), except Plaid's `datetime`, when the transaction posted, which is stored
+as `datetime`. Fields that describe the account or Plaid rather than the transaction,
 or that repeat other metadata, are left out: `plaid_account_owner`,
-`plaid_running_balance`, `plaid_website`, and `plaid_pf_version`.
+`plaid_running_balance`, `plaid_website`, and `plaid_pf_version`. So are the
+fields about the transaction before it posted (`plaid_authorized_date`,
+`plaid_authorized_datetime`, and `plaid_pending_transaction_id`), since pending
+transactions are skipped and entries are dated when they post.
 `plaid_transaction_type`, deprecated by Plaid, is kept only when
-`plaid_payment_channel`, which replaces it, is missing. Pass `ignore_meta` to leave out more; its
-keys may be glob patterns:
+`plaid_payment_channel`, which replaces it, is missing. Pass `ignore_meta` to
+leave out more; its keys may be glob patterns:
 
 ```python
 PlaidTransactionImporter(
@@ -177,7 +181,7 @@ deposit that posted at 14:00 that day:
 ```beancount
 2026-01-10 * "Deposit"
   plaid_id: "..."
-  plaid_datetime: "2026-01-10T14:00:00Z"
+  datetime: "2026-01-10T14:00:00Z"
   Assets:Bank:Checking  5.00 USD
   Income:Other
 
@@ -193,7 +197,7 @@ hand, edit or remove that metadata too. Assertions imported before it existed
 use their amount.
 Assertions without `plaid_as_of` are never changed.
 
-This only works for transactions with a `plaid_datetime`, which Plaid returns for
+This only works for transactions with a `datetime`, which Plaid returns for
 [select institutions](https://plaid.com/docs/api/products/transactions/); don't
 leave it out with `ignore_meta`. Transactions without one, or with a placeholder
 time of midnight, are taken to be included in the balance. When Plaid gives no
